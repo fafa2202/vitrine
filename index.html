@@ -123,6 +123,26 @@ h1,h2,h3,p{margin:0}
   background:radial-gradient(620px 260px at 50% -70px,rgba(255,61,0,.15),transparent 70%)}
 .stage video.screen{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
 .stage.sharing video.screen{display:block}
+/* frame do relay (dentro do Discord): JPEG por cima do vídeo vazio */
+.stage img.relay-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none;z-index:1}
+.stage.relaying img.relay-frame{display:block}
+.relay-badge{position:absolute;left:14px;bottom:14px;z-index:8;display:none;align-items:center;gap:8px;
+  background:rgba(10,10,10,.82);border:1px solid rgba(255,61,0,.6);border-radius:999px;padding:8px 14px;
+  font-weight:700;font-size:12.5px;color:var(--ivory)}
+.stage.relaying .relay-badge{display:inline-flex}
+.relay-badge .dot{width:8px;height:8px;border-radius:50%;background:var(--verm);animation:pulse 1.6s infinite;flex:none}
+.btn-relay-sound{position:absolute;left:14px;bottom:58px;z-index:8;display:none;align-items:center;gap:9px;
+  background:var(--verm);color:#fff;border-radius:999px;padding:11px 18px;font-weight:800;font-size:14px;
+  min-height:46px;box-shadow:0 14px 34px rgba(0,0,0,.55);transition:background .15s,transform .15s}
+.btn-relay-sound:hover{background:var(--verm2);transform:translateY(-1px)}
+.btn-relay-sound.show{display:inline-flex}
+.btn-relay-sound.on{background:rgba(10,10,10,.85);border:1px solid var(--line2);color:var(--ivory)}
+.btn-relay-sound svg{width:18px;height:18px;flex:none}
+.relay-status{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.55;
+  color:var(--muted);font-weight:600;margin:0 0 14px}
+.relay-status .dot{width:8px;height:8px;border-radius:50%;background:#3a3a3a;flex:none;margin-top:5px}
+.relay-status.on .dot{background:var(--verm);animation:pulse 1.6s infinite}
+.relay-status b{color:var(--ivory)}
 #drawCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;touch-action:none}
 .stage.drawing #drawCanvas{pointer-events:auto;cursor:crosshair}
 .empty{position:absolute;inset:0;z-index:2;display:grid;place-items:center;text-align:center;padding:30px}
@@ -484,6 +504,35 @@ body.in-room .entrance{display:none}
   .ent-text h1{font-size:42px;text-shadow:0 2px 18px rgba(0,0,0,.75)}
   .ent-text h1 .verm{color:var(--ivory);box-shadow:inset 0 -.16em 0 var(--verm)}
 }
+/* ===== modal de qualidade: só aparece na hora de compartilhar ===== */
+.quality-modal{position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:20px;
+  background:rgba(4,4,4,.78);backdrop-filter:blur(6px)}
+.quality-modal.show{display:grid}
+.quality-card{width:100%;max-width:480px;background:#101010;border:1px solid var(--line2);
+  border-radius:20px;padding:28px 26px 22px;box-shadow:var(--shadow)}
+.quality-card h2{font-family:"Oswald","Archivo",sans-serif;font-weight:600;text-transform:uppercase;
+  font-size:clamp(28px,4vw,38px);line-height:1.02;margin-bottom:8px}
+.quality-card h2 .verm{color:var(--verm)}
+.quality-lead{color:var(--muted);font-size:14.5px;line-height:1.55;margin-bottom:20px}
+.quality-opts{display:flex;flex-direction:column;gap:10px}
+.quality-opt{width:100%;display:flex;align-items:center;gap:13px;text-align:left;padding:15px 17px;
+  border-radius:14px;border:1.5px solid var(--line);background:#0d0d0d;min-height:68px;transition:border-color .15s,background .15s}
+.quality-opt:hover{border-color:var(--verm)}
+.quality-opt .radio{width:21px;height:21px;border-radius:50%;border:2px solid #4a4a4a;flex:none;display:grid;place-items:center}
+.quality-opt .radio::after{content:"";width:10px;height:10px;border-radius:50%;background:transparent}
+.quality-opt[aria-pressed="true"]{border-color:var(--verm);background:var(--verm-soft)}
+.quality-opt[aria-pressed="true"] .radio{border-color:var(--verm)}
+.quality-opt[aria-pressed="true"] .radio::after{background:var(--verm)}
+.quality-opt b{display:block;font-size:16.5px;font-weight:800;line-height:1.2}
+.quality-opt span.sub{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-top:2px}
+.quality-opt .spec{margin-left:auto;text-align:right;font-family:"JetBrains Mono",monospace;
+  font-size:13px;font-weight:700;color:var(--verm2);flex:none;line-height:1.5}
+.quality-note{color:var(--muted);font-size:13px;line-height:1.55;margin-top:16px}
+.quality-note b{color:var(--ivory)}
+.quality-cancel{width:100%;margin-top:14px;border:1px solid var(--line2);border-radius:12px;
+  padding:13px 16px;font-weight:800;font-size:15px;min-height:50px;color:var(--ivory)}
+.quality-cancel:hover{border-color:var(--verm);color:var(--verm2)}
+
 /* ===== dentro do Discord (Activity): palco + presença, captura fora ===== */
 body.activity .control-deck,body.activity .leave-room,body.activity .top-dl,
 body.activity .top-discord,body.activity #btnInviteRoom{display:none}
@@ -655,6 +704,7 @@ body.activity .reactions-note{display:block}
     <div class="nameplate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2.5"/><path d="M8.5 21h7M12 17v4"/></svg> <img class="np-ava" id="npAvatar" alt="" hidden><span id="npName">Palco livre</span> <span>· <span id="npSource">ninguém compartilhando</span></span></div>
     <div class="stage" id="stage">
       <video class="screen" id="screenVideo" autoplay muted playsinline></video>
+      <img class="relay-frame" id="relayFrame" alt="">
       <canvas id="drawCanvas"></canvas>
 
       <div class="empty">
@@ -666,7 +716,7 @@ body.activity .reactions-note{display:block}
             <span id="btnShareEmptyLabel">Compartilhar minha tela</span>
           </button>
           <div class="ext-share" id="extShare" hidden>
-            <p class="ext-share-note">O Discord não deixou abrir sozinho. Toca no botão: a Vitrine abre no navegador, já na sala da call. Lá é só apertar <b>Compartilhar</b> e escolher a tela.</p>
+            <p class="ext-share-note">O Discord não deixou abrir sozinho. Toca no botão: a Vitrine abre no navegador, já na sala da call, só pra capturar sua tela — <b>quem assiste continua aqui dentro</b>, vendo e ouvindo sem sair do Discord.</p>
             <a class="btn-primary ext-share-btn" id="extShareLink" href="https://fafa2202.github.io/vitrine/" target="_blank" rel="noopener">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2.5"/><path d="M12 13.5v-6M9.2 10 12 7.2 14.8 10M8.5 21h7"/></svg>
               Abrir a Vitrine pra compartilhar
@@ -695,6 +745,11 @@ body.activity .reactions-note{display:block}
         <span class="tag" id="camTag">você</span>
       </div>
 
+      <span class="relay-badge" id="relayBadge"><span class="dot"></span><span id="relayBadgeText">no Discord · relay</span></span>
+      <button class="btn-relay-sound" id="btnRelaySound" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.4 9.4 0 0 1 0 13"/></svg>
+        <span id="relaySoundLabel">Ativar som</span>
+      </button>
       <button class="btn-fullscreen" id="btnFullscreen" aria-label="Tela inteira">
         <svg id="fsIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
         <span id="fsLabel">Tela inteira</span>
@@ -789,24 +844,6 @@ body.activity .reactions-note{display:block}
 
       <div class="divider"></div>
 
-      <h3>Qualidade <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span></h3>
-      <div id="presets">
-        <button class="preset" data-w="1920" data-h="1080" data-fps="30" aria-pressed="false">
-          <span class="radio"></span><b>Texto nítido</b>
-          <span class="spec">Ideal para código<br>e documentos</span>
-        </button>
-        <button class="preset" data-w="1280" data-h="720" data-fps="60" aria-pressed="true">
-          <span class="radio"></span><b>Jogo suave</b>
-          <span class="spec">720p · 60fps<br>Recomendado</span>
-        </button>
-        <button class="preset" data-w="1920" data-h="1080" data-fps="60" aria-pressed="false">
-          <span class="radio"></span><b>Cinema</b>
-          <span class="spec">1080p · mais nítido</span>
-        </button>
-      </div>
-
-      <div class="divider"></div>
-
       <h3>Reações</h3>
       <div class="reactions-row" id="reactionsRow">
         <button data-reaction="🔥" aria-label="Fogo">🔥</button>
@@ -815,7 +852,8 @@ body.activity .reactions-note{display:block}
         <button data-reaction="👏" aria-label="Aplaudir">👏</button>
         <button class="more" id="btnMoreReactions" aria-label="Mais reações">+</button>
       </div>
-      <p class="reactions-note">Dentro do Discord, a reação aparece só na sua tela por enquanto — sem relay, ela não viaja pra call.</p>
+      <p class="reactions-note">Reação aqui dentro viaja pelo relay: quem compartilha e quem assiste na call veem junto.</p>
+      <p class="relay-status" id="relayStatus"><span class="dot"></span><span id="relayStatusText">Relay pro Discord: conectando…</span></p>
       <div class="panel-foot" id="panelFoot">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
         Tudo fica na sua sala.
@@ -827,6 +865,33 @@ body.activity .reactions-note{display:block}
     </div>
   </aside>
 
+</div>
+
+<!-- ============ QUALIDADE: perguntada só na hora de compartilhar ============ -->
+<div class="quality-modal" id="qualityModal" role="dialog" aria-modal="true" aria-labelledby="qualityTitle">
+  <div class="quality-card">
+    <h2 id="qualityTitle">Qual qualidade<br>você <span class="verm">quer?</span></h2>
+    <p class="quality-lead">Escolhe e a captura já começa nessa qualidade.</p>
+    <div class="quality-opts" id="qualityOpts">
+      <button class="quality-opt" type="button" data-quality="texto" data-w="1920" data-h="1080" data-fps="30" aria-pressed="false">
+        <span class="radio"></span>
+        <span><b>Texto nítido</b><span class="sub">Ideal pra código e documentos</span></span>
+        <span class="spec">1920×1080<br>30fps</span>
+      </button>
+      <button class="quality-opt" type="button" data-quality="jogo" data-w="1280" data-h="720" data-fps="60" aria-pressed="true">
+        <span class="radio"></span>
+        <span><b>Jogo suave</b><span class="sub">Recomendado pra jogar junto</span></span>
+        <span class="spec">1280×720<br>60fps</span>
+      </button>
+      <button class="quality-opt" type="button" data-quality="cinema" data-w="1920" data-h="1080" data-fps="60" aria-pressed="false">
+        <span class="radio"></span>
+        <span><b>Cinema</b><span class="sub">Mais nítido, pede internet boa</span></span>
+        <span class="spec">1920×1080<br>60fps</span>
+      </button>
+    </div>
+    <p class="quality-note" id="qualityNote"></p>
+    <button class="quality-cancel" id="btnQualityCancel" type="button">Cancelar</button>
+  </div>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -862,10 +927,31 @@ var state={
   remoteCall:null,remoteStream:null,calledPeers:{},outCalls:{},
   compositeStream:null,compositeCanvasEl:null,compositeRAF:null,
   awaitingStageConfirm:false,leaving:false,
-  sdk:null,sdkReady:null,activityUserId:null,pendingSharePrompt:false
+  sdk:null,sdkReady:null,activityUserId:null,pendingSharePrompt:false,
+  presetName:"jogo",presetChosen:false,
+  /* relay MQTT: tela+som pra quem assiste dentro do Discord */
+  relayId:"r"+Math.random().toString(36).slice(2,10)+Date.now().toString(36),
+  relayWs:null,relayConnected:false,relayWanted:false,relayTopicBase:"",
+  relayBrokerIdx:0,relayReconnectTimer:null,relayPingTimer:null,
+  relayPresenceTimer:null,relayStageTimer:null,relayMembers:{},
+  relayViewers:0,relayOwnerId:null,relayLastFrameAt:0,relayLastStageAt:0,
+  relayFrameQueue:[],relayFrameTimer:null,relayFrameUrl:"",
+  relayFpsCount:0,relayFps:0,relayFpsWindowAt:0,
+  relayPubTimer:null,relayEncoding:false,relayLevel:2,relayGoodStreak:0,
+  relayCanvas:null,relaySeq:0,relayHasAudio:false,
+  relayAudioCtx:null,relayAudioGain:null,relayAudioNextAt:0,
+  relaySoundOn:false,relayAudioSeen:false,relayAudioSeq:-1,
+  relayCaptureCtx:null,relayCaptureNode:null,relayCaptureSrc:null,
+  relaySeenReactions:{}
 };
 var ACT_PARAMS=new URLSearchParams(window.location.search);
 var IS_ACTIVITY=!!(ACT_PARAMS.get("frame_id")&&ACT_PARAMS.get("instance_id"));
+var QUALITY_PRESETS={
+  texto:{w:1920,h:1080,fps:30,label:"Texto nítido"},
+  jogo:{w:1280,h:720,fps:60,label:"Jogo suave"},
+  cinema:{w:1920,h:1080,fps:60,label:"Cinema"}
+};
+
 
 function toast(msg){
   toastEl.textContent=msg;toastEl.classList.add("show");
@@ -1052,9 +1138,9 @@ function myId(){return state.peer?state.peer.id:state.activityUserId}
 function cleanName(v){return String(v||"").trim().replace(/\s+/g," ").slice(0,24)}
 
 function rosterBuild(){
-  var list=[{id:myId(),name:state.myName,avatar:state.myAvatar,host:true}];
+  var list=[{id:myId(),name:state.myName,avatar:state.myAvatar,host:true,discordId:discordProfile?discordProfile.id:""}];
   Object.keys(state.guests).forEach(function(id){
-    list.push({id:id,name:state.guests[id].name,avatar:state.guests[id].avatar||"",host:false});
+    list.push({id:id,name:state.guests[id].name,avatar:state.guests[id].avatar||"",host:false,discordId:state.guests[id].discordId||""});
   });
   return list;
 }
@@ -1079,7 +1165,7 @@ function syncStageUI(){
   var owner=state.stageOwner,selfId=myId();
   $("npName").textContent=owner?owner.name:"Palco livre";
   var npAva=$("npAvatar"),ownerAva=owner?validAvatar(owner.avatar):"";
-  npAva.hidden=!ownerAva;if(ownerAva)npAva.src=ownerAva;
+  npAva.hidden=!ownerAva;if(ownerAva){npAva.onerror=function(){npAva.hidden=true};npAva.src=ownerAva}
   $("npSource").textContent=owner?owner.sourceLabel:"ninguém compartilhando";
   dockShare.classList.toggle("live",!!state.screenStream);
   dockShareLabel.textContent=state.screenStream?"Ao vivo":(owner?"Assumir palco":"Compartilhar");
@@ -1093,32 +1179,61 @@ function syncStageUI(){
   pausedBadge.classList.toggle("show",!!owner&&state.stagePaused);
   if(!owner&&IS_ACTIVITY){
     $("emptyTitle").innerHTML="dentro do <em>Discord</em>";
-    $("emptyText").innerHTML="Você já está na call — quem abrir a Vitrine aparece em <b style=\"color:var(--ivory)\">Na sala</b>. Pra mostrar sua tela, aperta <b style=\"color:var(--ivory)\">Compartilhar</b>: a captura abre fora do Discord, na sala da call, porque aqui dentro o Discord bloqueia capturar a tela.";
+    $("emptyText").innerHTML="Quem compartilhar aparece <b style=\"color:var(--ivory)\">aqui dentro</b>, com imagem e som — você não sai do Discord pra assistir. Só quem compartilha abre fora uma vez pra capturar, porque o Discord bloqueia capturar a tela aqui dentro. No relay a imagem vai a <b style=\"color:var(--ivory)\">~8–12fps</b> e o som pode desencontrar um pouco da imagem.";
     $("btnShareEmptyLabel").textContent="Compartilhar minha tela";
   }else if(!owner){
     $("emptyTitle").innerHTML="a vitrine está <em>vazia</em>";
     $("emptyText").innerHTML="Aperte <b style=\"color:var(--ivory)\">Compartilhar</b> e escolha a tela, a janela ou a aba. Quem compartilha assume o palco — pode ser qualquer pessoa da sala.";
-  }else if(owner.id!==selfId&&!state.remoteStream){
+  }else if(owner.id!==selfId&&!state.remoteStream&&!stage.classList.contains("relaying")){
     $("emptyTitle").textContent="conectando…";
-    $("emptyText").textContent="A tela de "+owner.name+" está a caminho. Se demorar, pede pra compartilhar de novo.";
+    $("emptyText").textContent="A tela de "+owner.name+" está a caminho"+(IS_ACTIVITY?" pelo relay, direto pra cá dentro do Discord":"")+". Se demorar, pede pra compartilhar de novo.";
   }
+}
+function displayMembers(){
+  /* lista da sala + quem só existe pelo relay (ex.: quem compartilha de fora
+     visto de dentro do Discord, ou quem assiste na call visto de fora).
+     Dedupe por id do Discord, senão pelo nome — ninguém aparece duas vezes. */
+  var out=state.members.slice(),seen={};
+  out.forEach(function(m){
+    seen["id:"+m.id]=true;
+    if(m.discordId)seen["dc:"+m.discordId]=true;
+    seen["nm:"+(m.name||"").toLowerCase()]=true;
+  });
+  var now=Date.now();
+  Object.keys(state.relayMembers).forEach(function(rid){
+    var r=state.relayMembers[rid];
+    if(now-r.lastSeen>16000)return;
+    if(rid===state.relayId)return;
+    if(r.discordId&&seen["dc:"+r.discordId])return;
+    if(seen["id:"+r.discordId])return;
+    if(!r.discordId&&seen["nm:"+(r.name||"").toLowerCase()])return;
+    out.push({id:"relay:"+rid,name:r.name,avatar:r.avatar,host:false,
+      activity:r.where==="discord",relay:true,sharing:!!r.sharing});
+  });
+  return out;
 }
 function updateMembers(){
   var list=$("memberList");list.innerHTML="";
   var ownerId=state.stageOwner?state.stageOwner.id:null;
-  state.members.forEach(function(m){
+  var shown=displayMembers();
+  shown.forEach(function(m){
     var row=document.createElement("div");row.className="person";
     var ava=document.createElement("span");
-    ava.className="ava"+(m.id===ownerId?" verm":(m.host?" ivory":""));
+    var isOwner=m.id===ownerId||(m.relay&&state.relayOwnerId&&m.id==="relay:"+state.relayOwnerId);
+    ava.className="ava"+(isOwner?" verm":(m.host?" ivory":""));
     var mAva=validAvatar(m.avatar);
-    if(mAva){var im=document.createElement("img");im.src=mAva;im.alt="";ava.appendChild(im)}
+    if(mAva){
+      var im=document.createElement("img");im.alt="Foto de "+(m.name||"");
+      im.onerror=function(){ava.textContent=(m.name||"?").charAt(0).toUpperCase()};
+      im.src=mAva;ava.appendChild(im);
+    }
     else ava.textContent=(m.name||"?").charAt(0).toUpperCase();
     var mid=document.createElement("div");
     var b=document.createElement("b");
     b.textContent=m.name+(m.id===myId()?" (você)":"");
-    if(m.id===ownerId){var dot=document.createElement("span");dot.className="livedot on";b.appendChild(dot)}
+    if(isOwner){var dot=document.createElement("span");dot.className="livedot on";b.appendChild(dot)}
     var sub=document.createElement("span");sub.className="sub";
-    sub.textContent=m.id===ownerId?"no palco · compartilhando":(m.activity?"na call do Discord":(m.host?"criou a sala":"na sala"));
+    sub.textContent=isOwner?"no palco · compartilhando":(m.relay?(m.activity?"assistindo no Discord":"na sala · pelo relay"):(m.activity?"na call do Discord":(m.host?"criou a sala":"na sala")));
     mid.appendChild(b);mid.appendChild(sub);
     row.appendChild(ava);row.appendChild(mid);
     if(m.id===myId()){
@@ -1128,8 +1243,8 @@ function updateMembers(){
     }
     list.appendChild(row);
   });
-  $("memberCount").textContent=String(state.members.length);
-  $("roomEmpty").style.display=state.members.length<=1?"block":"none";
+  $("memberCount").textContent=String(shown.length);
+  $("roomEmpty").style.display=shown.length<=1?"block":"none";
   syncStageUI();
 }
 
@@ -1149,7 +1264,7 @@ function applyStage(owner,paused){
   if(owner&&owner.id!==myId()&&state.screenStream){
     stopShare(false,owner.name+" assumiu o palco. Sua transmissão parou — aperta Compartilhar pra voltar.");
   }
-  if(!owner)detachRemoteStage();
+  if(!owner){detachRemoteStage();clearRelayStage()}
   else if(owner.id===myId())detachRemoteStage();
   else if(state.remoteCall&&state.remoteCall.peer!==owner.id)detachRemoteStage();
   if(prev&&owner&&prev.id!==owner.id&&owner.id!==myId()){
@@ -1258,7 +1373,7 @@ function enterRoom(){
   if(IS_ACTIVITY)document.querySelector(".ext-tag").textContent="Dentro do Discord";
   entStatus("");setEntBusy(false);
   var ev=$("entHostVideo");if(ev)ev.pause();
-  sizeCanvas();updateMembers();
+  sizeCanvas();updateMembers();startRelay();
   setHostState("waking",3600);
   if(state.pendingSharePrompt){
     state.pendingSharePrompt=false;
@@ -1279,6 +1394,7 @@ function leaveRoom(reason){
   if(state.role==="host")broadcast({type:"room-closed"});
   else if(state.stageOwner&&state.stageOwner.id===myId())sendToHost({type:"stage-release"});
   if(state.screenStream)stopShare(true,"saiu");
+  stopRelay();relayStopAudioCapture();
   detachRemoteStage();
   if(state.camStream)toggleCam(false),setSwitch(swCam,false);
   if(state.micStream)toggleMic(false),setSwitch(swMic,false);
@@ -1305,7 +1421,7 @@ function handleHostMessage(conn,msg){
   var guest=state.guests[conn.peer];
   if(msg.type==="hello"){
     var name=cleanName(msg.name)||"Convidado";
-    state.guests[conn.peer]={name:name,avatar:validAvatar(msg.avatar),conn:conn};
+    state.guests[conn.peer]={name:name,avatar:validAvatar(msg.avatar),discordId:String(msg.discordId||""),conn:conn};
     state.members=rosterBuild();
     try{conn.send({type:"welcome",code:state.roomCode,members:state.members,
       stageOwner:state.stageOwner,stagePaused:state.stagePaused})}catch(e){}
@@ -1385,7 +1501,7 @@ function peerUnavailable(){
 var SIGNAL_TRIES=5,SIGNAL_TIMEOUTS=[8000,10000,12000,14000,16000],SIGNAL_BACKOFF=[1000,2200,4000,6500];
 function createRoom(name,fixedDigits,fallbackJoin){
   if(typeof Peer==="undefined"){peerUnavailable();return}
-  state.myAvatar=(discordProfile&&name===discordProfile.name)?discordProfile.avatar:"";
+  state.myAvatar=discordProfile?discordProfile.avatar:"";
   setEntBusy(true);
   entStatus("Criando sua sala e gerando o código…",true);
   var tries=0;
@@ -1448,7 +1564,7 @@ function createRoom(name,fixedDigits,fallbackJoin){
 }
 function joinRoom(digits,name){
   if(typeof Peer==="undefined"){peerUnavailable();return}
-  state.myAvatar=(discordProfile&&name===discordProfile.name)?discordProfile.avatar:"";
+  state.myAvatar=discordProfile?discordProfile.avatar:"";
   setEntBusy(true);
   entStatus("Procurando a sala "+formatCode(digits)+"…",true);
   var tries=0;
@@ -1476,7 +1592,7 @@ function joinRoom(digits,name){
       if(settled)return;
       var conn=peer.connect(peerIdForCode(digits),{reliable:true,metadata:{name:name}});
       state.hostConn=conn;
-      conn.on("open",function(){try{conn.send({type:"hello",name:name,avatar:state.myAvatar})}catch(e){}});
+      conn.on("open",function(){try{conn.send({type:"hello",name:name,avatar:state.myAvatar,discordId:discordProfile?discordProfile.id:""})}catch(e){}});
       conn.on("data",function(msg){
         if(msg&&msg.type==="welcome"&&!welcomed){
           welcomed=true;settled=true;clearTimeout(timer);
@@ -1545,11 +1661,15 @@ function applyDiscordProfile(p,announce){
   $("btnDiscordLogin").hidden=!!p;
   $("discordChip").hidden=!p;
   if(p){
-    $("discordChipAvatar").src=p.avatar;
+    var chipAva=$("discordChipAvatar");
+    chipAva.onerror=function(){chipAva.style.display="none"};
+    chipAva.style.display="";chipAva.src=p.avatar;
     $("discordChipName").textContent=p.name;
     $("createName").value=p.name;
     $("joinName").value=p.name;
-    $("topFace").src=p.avatar;
+    var tf=$("topFace");
+    tf.onerror=function(){tf.onerror=null;tf.src="data:image/jpeg;base64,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"};
+    tf.src=p.avatar;
     if(announce)entStatus("Logado com Discord como "+p.name+". Agora é só criar a sala ou entrar com o código.",true);
   }else{
     $("topFace").src="data:image/jpeg;base64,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";
@@ -1673,11 +1793,12 @@ $("extShareCopy").addEventListener("click",function(){
 });
 function openExternalShare(){
   var url="https://fafa2202.github.io/vitrine/?sala="+encodeURIComponent(state.roomCode)
-    +"&entrar=1&nome="+encodeURIComponent(state.myName||"");
+    +"&entrar=1&nome="+encodeURIComponent(state.myName||"")
+    +"&qualidade="+encodeURIComponent(state.presetName);
   extShareUrl=url;
   $("extShareLink").href=url;
   $("extShareUrl").textContent=url;
-  hostSay("abrindo a Vitrine fora do Discord — confirma aí que é lá que a captura acontece, já na sala da call.","work");
+  hostSay("abrindo fora só pra capturar — quem assiste continua aqui dentro do Discord, vendo e ouvindo.","work");
   var attempt=function(){
     if(!state.sdk||!state.sdk.commands||!state.sdk.commands.openExternalLink){
       showExternalShareFallback(url);
@@ -1695,7 +1816,7 @@ function openExternalShare(){
         showExternalShareFallback(url);
       }else{
         hideExternalShareFallback();
-        toast("Vitrine aberta fora do Discord. Lá, aperta Compartilhar e escolhe sua tela.");
+        toast("Vitrine aberta fora do Discord só pra capturar. Quem assiste continua aqui dentro.");
         hostSay("abriu lá fora. agora aperta Compartilhar e escolhe sua tela.","milestone");
       }
     }).catch(function(){
@@ -1754,7 +1875,7 @@ function activityAuth(sdk){
       saveDiscord(x.token.access_token,x.token.expires_in,profile);
       applyDiscordProfile(profile,false);
       $("camTag").textContent=profile.name;
-      updateMembers();
+      updateMembers();relaySendPresence();
       return profile;
     });
 }
@@ -1782,7 +1903,8 @@ function initActivity(){
       {prefix:"/peerjs",target:"0.peerjs.com"},
       {prefix:"/fonts-css",target:"fonts.googleapis.com"},
       {prefix:"/fonts-files",target:"fonts.gstatic.com"},
-      {prefix:"/cdn",target:"cdn.discordapp.com"}
+      {prefix:"/cdn",target:"cdn.discordapp.com"},
+      {prefix:"/mqtt-broker",target:"mqtt.iotbhai.io"}
     ],{patchFetch:true,patchWebSocket:true,patchXhr:true,patchSrcAttributes:true});
   }catch(e){}
   /* fontes pelo proxy do Discord (o link do <head> é bloqueado aqui dentro) */
@@ -1823,7 +1945,667 @@ function initActivity(){
     });
 }
 
-/* aquece a conexão com o broker enquanto a pessoa digita o nome */
+/* ================================================================
+   RELAY MQTT — a tela DENTRO do Discord, sem sair pra assistir
+   Verdade técnica: o iframe da Activity bloqueia getDisplayMedia
+   e WebRTC. Então quem compartilha captura fora UMA vez, e quem
+   assiste vê e ouve aqui dentro: frames JPEG do canvas composto
+   (~8–12fps, adaptativo, frame atrasado é descartado, nunca
+   enfileira) + áudio da aba/tela em ADPCM 16kHz mono (~64kbps,
+   pedaços de 250ms, fila curta) via MQTT sobre WSS num broker
+   público, sem servidor e sem conta. Tópico derivado do código
+   da sala (hash SHA-256 — o código é o segredo). Reações e
+   presença da sala viajam pelo mesmo relay. Sincronia som/imagem
+   é aproximada; o áudio tem prioridade sobre o vídeo.
+   Modo web (WebRTC direto) continua intacto.
+   ================================================================ */
+/* Broker WSS na porta 443 de propósito: o proxy do Discord não aceita
+   porta no destino do URL Mapping (HiveMQ 8884, Mosquitto 8081 e EMQX
+   8084 ficam de fora por isso). Mesmo endpoint dentro e fora.
+   Portal: prefixo /mqtt-broker -> mqtt.iotbhai.io */
+var RELAY_BROKERS=[
+  {outside:"wss://mqtt.iotbhai.io/mqtt",inside:"wss://mqtt.iotbhai.io/mqtt",
+   prefix:"/mqtt-broker",target:"mqtt.iotbhai.io"}
+];
+var RELAY_LEVELS=[
+  {w:1280,q:.66,fps:12},{w:1080,q:.62,fps:12},{w:960,q:.58,fps:10},
+  {w:800,q:.54,fps:10},{w:640,q:.48,fps:8},{w:480,q:.42,fps:8}
+];
+function relayDiscordId(){
+  if(state.activityUserId&&state.activityUserId!=="me")return state.activityUserId;
+  return discordProfile?discordProfile.id:"";
+}
+function relayStatusUI(){
+  var el=$("relayStatus"),txt=$("relayStatusText");
+  if(!el||!txt)return;
+  var on=state.relayConnected,msg;
+  if(state.relayNoCrypto){
+    txt.innerHTML="Relay pro Discord indisponível neste navegador (sem criptografia, nada é enviado). Quem assiste fora continua normal.";
+    el.classList.remove("on");return;
+  }
+  if(IS_ACTIVITY){
+    msg=on?"<b>Relay conectado e criptografado</b> com o código da sala. Quem compartilhar aparece aqui dentro do Discord, com imagem e som — sincronia aproximada, imagem a ~8–12fps."
+          :"Relay pro Discord: conectando… quem compartilhar aparece aqui dentro assim que conectar.";
+  }else if(state.screenStream&&state.relayViewers>0){
+    msg="<b>Relay criptografado pro Discord transmitindo</b> pra "+state.relayViewers+(state.relayViewers===1?" pessoa":" pessoas")+" na call: imagem ~"+RELAY_LEVELS[state.relayLevel].fps+"fps"+(state.relayHasAudio?" + som da aba":" (sem som da aba)")+", sincronia aproximada. Quem assiste não sai do Discord.";
+  }else if(state.screenStream){
+    msg=on?"Relay pro Discord pronto: se alguém abrir a Vitrine na call, sua tela e seu som aparecem lá dentro, sem a pessoa sair."
+          :"Relay pro Discord: conectando…";
+  }else{
+    msg=on?"Relay pro Discord conectado: quem estiver na call assiste aqui dentro, sem sair do Discord."
+          :"Relay pro Discord: conectando…";
+  }
+  txt.innerHTML=msg;
+  el.classList.toggle("on",on);
+}
+function relayDeriveKey(codeChars,cb){
+  if(!window.crypto||!crypto.subtle||!crypto.subtle.digest){cb(null);return}
+  crypto.subtle.digest("SHA-256",new TextEncoder().encode("vitrine-relay-key-v1:"+codeChars))
+    .then(function(buf){
+      return crypto.subtle.importKey("raw",buf,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+    }).then(cb).catch(function(){cb(null)});
+}
+function relayTopicHash(codeChars,cb){
+  var seed="vitrine-relay-v1:"+codeChars;
+  function fallback(){
+    var h1=2166136261,h2=424242,out="";
+    for(var i=0;i<seed.length;i++){h1^=seed.charCodeAt(i);h1=Math.imul(h1,16777619);
+      h2=Math.imul(h2^seed.charCodeAt(i),31)}
+    for(var j=0;j<8;j++){h1=Math.imul(h1^(h1>>>13),16777619);h2=Math.imul(h2^(h2>>>11),31);
+      out+=("0000000"+(h1>>>0).toString(16)).slice(-8)+("0000000"+(h2>>>0).toString(16)).slice(-8)}
+    cb(out.slice(0,40));
+  }
+  if(window.crypto&&crypto.subtle&&crypto.subtle.digest){
+    crypto.subtle.digest("SHA-256",new TextEncoder().encode(seed)).then(function(buf){
+      var hex="",b=new Uint8Array(buf);
+      for(var i=0;i<b.length;i++)hex+=("0"+b[i].toString(16)).slice(-2);
+      cb(hex.slice(0,40));
+    }).catch(fallback);
+  }else fallback();
+}
+/* --- MQTT 3.1.1 mínimo (QoS 0): connect, subscribe, publish, ping --- */
+function relayEncLen(n){var o=[];do{var d=n%128;n=Math.floor(n/128);if(n>0)d|=128;o.push(d)}while(n>0);return o}
+function relayEncStr(s){var b=new TextEncoder().encode(s);var o=[b.length>>8,b.length&255];
+  for(var i=0;i<b.length;i++)o.push(b[i]);return o}
+function relayPacket(type,flags,payload){
+  var head=[(type<<4)|flags].concat(relayEncLen(payload.length));
+  var out=new Uint8Array(head.length+payload.length);
+  out.set(head,0);out.set(payload,head.length);return out;
+}
+/* fila curta com respiro de 10ms entre pacotes: o broker público derruba
+   rajada colada; áudio e controle furam a fila do frame, frame velho cai */
+function relayPublish(topic,payload){
+  var ws=state.relayWs;
+  if(!ws||ws.readyState!==1||!state.relayConnected||!state.relayKey)return false;
+  var iv=new Uint8Array(12);
+  crypto.getRandomValues(iv);
+  var plain=payload;
+  state.relayEncryptChain=(state.relayEncryptChain||Promise.resolve()).then(function(){
+    return crypto.subtle.encrypt(
+      {name:"AES-GCM",iv:iv,additionalData:new TextEncoder().encode(topic)},
+      state.relayKey,plain);
+  }).then(function(cipherBuf){
+    var cipher=new Uint8Array(cipherBuf);
+    var sealed=new Uint8Array(12+cipher.length);
+    sealed.set(iv,0);sealed.set(cipher,12);
+    relayQueuePacket(topic,sealed);
+  }).catch(function(){});
+  return true;
+}
+function relayQueuePacket(topic,payload){
+  var ws=state.relayWs;
+  if(!ws||ws.readyState!==1||!state.relayConnected)return false;
+  var head=relayEncStr(topic);
+  var body=new Uint8Array(head.length+payload.length);
+  body.set(head,0);body.set(payload,head.length);
+  var kind=topic.slice(topic.lastIndexOf("/")+1);
+  if(!state.relaySendQueue)state.relaySendQueue=[];
+  if(kind==="frames"){
+    state.relaySendQueue=state.relaySendQueue.filter(function(q){return q.kind!=="frames"});
+  }else{
+    var idx=state.relaySendQueue.findIndex(function(q){return q.kind==="frames"});
+    if(idx>=0){state.relaySendQueue.splice(idx,0,{kind:kind,packet:relayPacket(3,0,body)});relayPumpSend();return true}
+  }
+  state.relaySendQueue.push({kind:kind,packet:relayPacket(3,0,body)});
+  relayPumpSend();
+  return true;
+}
+function relayPumpSend(){
+  if(state.relaySendTimer)return;
+  var wait=Math.max(0,10-(Date.now()-(state.relayLastSendAt||0)));
+  state.relaySendTimer=setTimeout(function(){
+    state.relaySendTimer=null;
+    var ws=state.relayWs;
+    if(!ws||ws.readyState!==1){state.relaySendQueue=[];return}
+    var item=state.relaySendQueue&&state.relaySendQueue.shift();
+    if(!item)return;
+    try{ws.send(item.packet)}catch(e){}
+    state.relayLastSendAt=Date.now();
+    if(state.relaySendQueue.length)relayPumpSend();
+  },wait);
+}
+function relayPublishCtl(obj){
+  if(!state.relayTopicBase)return;
+  obj.v=1;obj.from=state.relayId;obj.ts=Date.now();
+  obj.name=state.myName;obj.discordId=relayDiscordId();obj.avatar=state.myAvatar||"";
+  obj.where=IS_ACTIVITY?"discord":"web";obj.wantsRelay=IS_ACTIVITY;
+  relayPublish(state.relayTopicBase+"/ctl",new TextEncoder().encode(JSON.stringify(obj)));
+}
+function relaySendPresence(){
+  relayPublishCtl({type:"presence",sharing:!!state.screenStream});
+}
+function relaySendStage(){
+  if(!state.screenStream)return;
+  relayPublishCtl({type:"stage",sourceLabel:state.sourceLabel,paused:state.paused,
+    hasAudio:state.relayHasAudio,quality:state.presetName});
+}
+function relaySendStageEnd(){
+  relayPublishCtl({type:"stage-end"});
+}
+function startRelay(){
+  if(!state.roomCode)return;
+  var chars=normalizeCode(state.roomCode);
+  if(!chars)return;
+  if(state.relayWanted&&state.relayCodeChars===chars)return;
+  stopRelay();
+  state.relayWanted=true;state.relayCodeChars=chars;state.relayBackoff=1000;
+  relayTopicHash(chars,function(hash){
+    if(!state.relayWanted||state.relayCodeChars!==chars)return;
+    state.relayTopicBase="vitrine/v1/"+hash;
+    relayDeriveKey(chars,function(key){
+      if(!state.relayWanted||state.relayCodeChars!==chars)return;
+      state.relayKey=key;
+      state.relayNoCrypto=!key;
+      if(!key){relayStatusUI();return} /* sem criptografia, nada sai */
+      relayConnect();
+    });
+    clearInterval(state.relayPresenceTimer);
+    state.relayPresenceTimer=setInterval(relayTick,2500);
+    relayStatusUI();
+  });
+}
+function stopRelay(){
+  state.relayWanted=false;state.relayConnected=false;state.relayTopicBase="";
+  state.relayKey=null;state.relayNoCrypto=false;state.relaySendQueue=[];
+  state.relayCodeChars="";state.relayMembers={};state.relayViewers=0;
+  clearTimeout(state.relayReconnectTimer);clearInterval(state.relayPingTimer);
+  clearInterval(state.relayPresenceTimer);
+  if(state.relayWs){try{state.relayWs.close()}catch(e){}state.relayWs=null}
+  clearRelayStage();
+  relayStatusUI();
+}
+function relayConnect(){
+  if(!state.relayWanted||!state.relayTopicBase)return;
+  var broker=RELAY_BROKERS[0];
+  var url=IS_ACTIVITY?broker.inside:broker.outside;
+  var ws;
+  try{ws=new WebSocket(url,["mqtt"])}catch(e){relayScheduleReconnect();return}
+  state.relayWs=ws;state.relayBuf=new Uint8Array(0);
+  ws.binaryType="arraybuffer";
+  var connectTimer=setTimeout(function(){
+    if(state.relayWs===ws&&!state.relayConnected){try{ws.close()}catch(e){}}
+  },12000);
+  ws.onopen=function(){
+    var payload=relayEncStr("MQTT").concat([4,0x02,0,30],
+      relayEncStr("vitrine-"+state.relayId+"-"+Math.random().toString(36).slice(2,7)));
+    try{ws.send(relayPacket(1,0,payload))}catch(e){}
+  };
+  ws.onmessage=function(ev){
+    if(state.relayWs!==ws)return;
+    var chunk=new Uint8Array(ev.data);
+    var buf=new Uint8Array(state.relayBuf.length+chunk.length);
+    buf.set(state.relayBuf,0);buf.set(chunk,state.relayBuf.length);
+    var off=0;
+    while(off<buf.length){
+      var type=buf[off]>>4,mul=1,len=0,pos=off+1,digit;
+      do{
+        if(pos>=buf.length){pos=-1;break}
+        digit=buf[pos++];len+=(digit&127)*mul;mul*=128;
+      }while(digit&128);
+      if(pos<0||pos+len>buf.length)break;
+      relayHandlePacket(type,buf.subarray(pos,pos+len),ws,connectTimer);
+      off=pos+len;
+    }
+    state.relayBuf=buf.subarray(off);
+  };
+  ws.onclose=function(){
+    clearTimeout(connectTimer);
+    if(state.relayWs!==ws)return;
+    state.relayWs=null;state.relayConnected=false;state.relaySendQueue=[];
+    clearInterval(state.relayPingTimer);
+    relayStatusUI();relayScheduleReconnect();
+  };
+  ws.onerror=function(){try{ws.close()}catch(e){}};
+}
+function relayScheduleReconnect(){
+  if(!state.relayWanted)return;
+  clearTimeout(state.relayReconnectTimer);
+  var wait=state.relayBackoff||1000;
+  state.relayBackoff=Math.min(15000,wait*2);
+  state.relayReconnectTimer=setTimeout(relayConnect,wait);
+}
+function relayHandlePacket(type,payload,ws,connectTimer){
+  if(type===2){ /* CONNACK */
+    if(payload.length<2||payload[1]!==0){try{ws.close()}catch(e){}return}
+    clearTimeout(connectTimer);
+    state.relayConnected=true;state.relayBackoff=1000;
+    var topics=[state.relayTopicBase+"/ctl"];
+    if(IS_ACTIVITY)topics.push(state.relayTopicBase+"/frames",state.relayTopicBase+"/audio");
+    var sub=[0,7];
+    topics.forEach(function(t){sub=sub.concat(relayEncStr(t),[0])});
+    try{ws.send(relayPacket(8,2,sub))}catch(e){}
+    clearInterval(state.relayPingTimer);
+    state.relayPingTimer=setInterval(function(){
+      if(state.relayWs&&state.relayWs.readyState===1){
+        try{state.relayWs.send(relayPacket(12,0,[]))}catch(e){}
+      }
+    },20000);
+    relaySendPresence();relaySendStage();relayStatusUI();
+    return;
+  }
+  if(type!==3)return; /* só PUBLISH interessa */
+  if(payload.length<2)return;
+  var tlen=(payload[0]<<8)|payload[1];
+  var topic=new TextDecoder().decode(payload.subarray(2,2+tlen));
+  var body=payload.subarray(2+tlen);
+  if(!state.relayKey||body.length<29)return;
+  var iv=body.subarray(0,12),cipher=body.subarray(12);
+  crypto.subtle.decrypt(
+    {name:"AES-GCM",iv:iv,additionalData:new TextEncoder().encode(topic)},
+    state.relayKey,cipher)
+  .then(function(plainBuf){
+    var plain=new Uint8Array(plainBuf);
+    if(topic===state.relayTopicBase+"/ctl"){
+      var msg;try{msg=JSON.parse(new TextDecoder().decode(plain))}catch(e){return}
+      handleRelayCtl(msg);
+    }else if(topic===state.relayTopicBase+"/frames"&&IS_ACTIVITY){
+      handleRelayFrame(plain);
+    }else if(topic===state.relayTopicBase+"/audio"&&IS_ACTIVITY){
+      handleRelayAudio(plain);
+    }
+  }).catch(function(){}); /* sem o código da sala, não abre */
+}
+function relayTick(){
+  if(!state.relayWanted)return;
+  state.relayTickCount=(state.relayTickCount||0)+1;
+  if(state.relayTickCount%2===1)relaySendPresence();
+  if(state.screenStream)relaySendStage();
+  var now=Date.now(),viewers=0,changed=false;
+  Object.keys(state.relayMembers).forEach(function(rid){
+    var r=state.relayMembers[rid];
+    if(now-r.lastSeen>16000){delete state.relayMembers[rid];changed=true}
+    else if(r.wantsRelay)viewers++;
+  });
+  if(viewers!==state.relayViewers){state.relayViewers=viewers;changed=true}
+  if(IS_ACTIVITY&&state.relayOwnerId&&now-state.relayLastStageAt>9000){
+    state.relayOwnerId=null;
+    applyStage(null,false);
+    hostSay("quem compartilhava saiu do palco.","wave");
+  }
+  if(changed){updateMembers();relayStatusUI()}
+  if(state.screenStream&&state.relayViewers>0)relayKickPublish();
+}
+function handleRelayCtl(msg){
+  if(!msg||msg.from===state.relayId)return;
+  var now=Date.now();
+  if(msg.type==="presence"||msg.type==="stage"){
+    var isNew=!state.relayMembers[msg.from];
+    state.relayMembers[msg.from]={
+      name:cleanName(msg.name)||"Convidado",avatar:validAvatar(msg.avatar),
+      discordId:String(msg.discordId||""),where:msg.where,
+      wantsRelay:!!msg.wantsRelay,sharing:msg.type==="stage"||!!msg.sharing,
+      lastSeen:now
+    };
+    var viewers=0;
+    Object.keys(state.relayMembers).forEach(function(rid){
+      var r=state.relayMembers[rid];
+      if(now-r.lastSeen<=16000&&r.wantsRelay)viewers++;
+    });
+    var hadViewers=state.relayViewers>0;
+    state.relayViewers=viewers;
+    if(isNew){
+      updateMembers();relayStatusUI();
+      if(!IS_ACTIVITY&&msg.where==="discord"){
+        toast(msg.name+" abriu a Vitrine dentro do Discord.");
+        if(state.screenStream)hostSay(msg.name+" está assistindo de dentro do Discord — tela e som já vão pra lá.","milestone");
+      }
+    }
+    if(!hadViewers&&viewers>0&&state.screenStream){
+      relaySendStage();relayKickPublish();relayStatusUI();
+    }
+  }
+  if(!IS_ACTIVITY){
+    if(msg.type==="reaction")relayReceiveReaction(msg);
+    return;
+  }
+  if(msg.type==="stage"){
+    state.relayLastStageAt=now;
+    var owner={id:"relay:"+msg.from,name:cleanName(msg.name)||"Convidado",
+      avatar:validAvatar(msg.avatar),sourceLabel:msg.sourceLabel||"tela inteira"};
+    var changed=!state.stageOwner||state.stageOwner.id!==owner.id;
+    if(changed&&state.relayOwnerId&&state.relayOwnerId!==msg.from)clearRelayStage();
+    state.relayOwnerId=msg.from;
+    state.relayStageHasAudio=!!msg.hasAudio;
+    applyStage(owner,!!msg.paused);
+    if(changed)hostSay(owner.name+" no palco, aqui dentro do Discord.","milestone");
+    relayUpdateBadge();relayStatusUI();
+  }else if(msg.type==="stage-end"){
+    if(state.relayOwnerId===msg.from){
+      state.relayOwnerId=null;
+      applyStage(null,false);
+      hostSay("quem compartilhava saiu do palco.","wave");
+    }
+    if(state.relayMembers[msg.from])state.relayMembers[msg.from].sharing=false;
+    updateMembers();
+  }else if(msg.type==="reaction"){
+    relayReceiveReaction(msg);
+  }
+}
+function relayReceiveReaction(msg){
+  if(!msg.rid||state.relaySeenReactions[msg.rid])return;
+  state.relaySeenReactions[msg.rid]=Date.now();
+  var keys=Object.keys(state.relaySeenReactions);
+  if(keys.length>60)keys.slice(0,30).forEach(function(k){delete state.relaySeenReactions[k]});
+  if(["🔥","❤️","😄","👏","⭐","🎉","👀","💯","🙌"].indexOf(msg.emoji)!==-1){
+    spawnReaction(msg.emoji,true);
+  }
+}
+function relayPublishReaction(emoji){
+  relayPublishCtl({type:"reaction",emoji:emoji,
+    rid:state.relayId+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)});
+}
+/* --- frames: quem compartilha publica, quem assiste desenha --- */
+function relayKickPublish(){
+  if(state.relayPubTimer||!state.screenStream)return;
+  var tick=function(){
+    state.relayPubTimer=null;
+    if(!state.screenStream||state.relayViewers<=0||!state.relayConnected)return;
+    relayPublishFrame();
+    var fps=RELAY_LEVELS[state.relayLevel].fps;
+    state.relayPubTimer=setTimeout(tick,Math.round(1000/fps));
+  };
+  tick();
+}
+function relayPublishFrame(){
+  if(state.paused||state.relayEncoding)return;
+  var ws=state.relayWs;
+  if(!ws||ws.readyState!==1)return;
+  if(ws.bufferedAmount>180000){ /* atrasou: descarta e baixa a qualidade */
+    if(state.relayLevel<RELAY_LEVELS.length-1)state.relayLevel++;
+    state.relayGoodStreak=0;relayStatusUI();return;
+  }
+  var vw=screenVideo.videoWidth,vh=screenVideo.videoHeight;
+  if(!vw||!vh)return;
+  var level=RELAY_LEVELS[state.relayLevel];
+  var w=Math.min(level.w,vw),h=Math.max(2,Math.round(w*vh/vw));
+  if(!state.relayCanvas)state.relayCanvas=document.createElement("canvas");
+  var c=state.relayCanvas;
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  drawComposite(c);
+  state.relayEncoding=true;
+  var t0=performance.now();
+  c.toBlob(function(blob){
+    state.relayEncoding=false;
+    if(!blob||!state.screenStream||state.relayViewers<=0)return;
+    var encodeMs=performance.now()-t0;
+    if(blob.size>115000||encodeMs>95){
+      if(state.relayLevel<RELAY_LEVELS.length-1)state.relayLevel++;
+      state.relayGoodStreak=0;relayStatusUI();
+    }else if(blob.size<42000&&encodeMs<45&&state.relayLevel>0){
+      if(++state.relayGoodStreak>=36){state.relayLevel--;state.relayGoodStreak=0;relayStatusUI()}
+    }else state.relayGoodStreak=0;
+    if(state.relayWs&&state.relayWs.bufferedAmount>260000)return; /* nunca enfileira */
+    blob.arrayBuffer().then(function(buf){
+      var jpeg=new Uint8Array(buf);
+      var out=new Uint8Array(12+jpeg.length),dv=new DataView(out.buffer);
+      dv.setUint32(0,++state.relaySeq);dv.setUint32(4,Date.now()>>>0);
+      dv.setUint16(8,w);dv.setUint16(10,h);
+      out.set(jpeg,12);
+      relayPublish(state.relayTopicBase+"/frames",out);
+    }).catch(function(){});
+  },"image/jpeg",level.q);
+}
+function handleRelayFrame(body){
+  if(body.length<13||!state.relayOwnerId)return;
+  var dv=new DataView(body.buffer,body.byteOffset,body.byteLength);
+  var w=dv.getUint16(8),h=dv.getUint16(10);
+  var jpeg=body.subarray(12);
+  var url=URL.createObjectURL(new Blob([jpeg],{type:"image/jpeg"}));
+  /* segura ~550ms pra acompanhar o buffer do som: sincronia aproximada */
+  var seq=dv.getUint32(0);
+  state.relayFrameQueue.push({url:url,at:Date.now()+550,w:w,h:h,seq:seq});
+  if(state.relayFrameQueue.length>14){
+    var dropped=state.relayFrameQueue.splice(0,state.relayFrameQueue.length-14);
+    dropped.forEach(function(f){URL.revokeObjectURL(f.url)});
+  }
+  if(!state.relayFrameTimer){
+    state.relayFrameTimer=setInterval(relayRenderFrames,40);
+  }
+}
+function relayRenderFrames(){
+  var now=Date.now(),due=null,rest=[];
+  state.relayFrameQueue.forEach(function(f){
+    if(f.at<=now){
+      if(!due||f.seq>due.seq){if(due)URL.revokeObjectURL(due.url);due=f}
+      else URL.revokeObjectURL(f.url);
+    }else rest.push(f);
+  });
+  state.relayFrameQueue=rest;
+  if(!due){
+    if(!state.relayFrameQueue.length){
+      clearInterval(state.relayFrameTimer);state.relayFrameTimer=null;
+    }
+    return;
+  }
+  var img=$("relayFrame");
+  var old=state.relayFrameUrl;
+  state.relayFrameUrl=due.url;
+  img.src=due.url;
+  if(old)setTimeout(function(){URL.revokeObjectURL(old)},120);
+  stage.classList.add("sharing","relaying");
+  state.relayLastFrameAt=now;
+  state.relayFpsCount++;
+  if(now-state.relayFpsWindowAt>=1000){
+    state.relayFps=state.relayFpsCount;state.relayFpsCount=0;
+    state.relayFpsWindowAt=now;relayUpdateBadge();
+  }
+  resChip.innerHTML=due.w+"×"+due.h+" · <b>~"+(state.relayFps||RELAY_LEVELS[state.relayLevel].fps)+"fps relay</b>";
+  syncStageUI();
+}
+function clearRelayStage(){
+  state.relayFrameQueue.forEach(function(f){URL.revokeObjectURL(f.url)});
+  state.relayFrameQueue=[];
+  clearInterval(state.relayFrameTimer);state.relayFrameTimer=null;
+  if(state.relayFrameUrl){URL.revokeObjectURL(state.relayFrameUrl);state.relayFrameUrl=""}
+  var img=$("relayFrame");if(img)img.removeAttribute("src");
+  stage.classList.remove("relaying");
+  if(!state.screenStream&&!state.remoteStream)stage.classList.remove("sharing");
+  state.relayAudioSeen=false;state.relayAudioSeq=-1;state.relayAudioNextAt=0;
+  relayUpdateSoundButton();
+}
+function relayUpdateBadge(){
+  var t=$("relayBadgeText");
+  if(!t)return;
+  var fps=state.relayFps||10;
+  var audio=!state.relayStageHasAudio?"sem som da aba"
+    :(state.relaySoundOn?"com som":"som no botão aí embaixo");
+  t.textContent="no Discord · ~"+fps+"fps · "+audio;
+}
+/* --- áudio: ADPCM (IMA) 16kHz mono, pedaços de 250ms --- */
+var ADPCM_STEP=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
+var ADPCM_INDEX=[-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8];
+function adpcmEncode(samples,stateObj){
+  var out=new Uint8Array(Math.ceil(samples.length/2));
+  var pred=stateObj.pred,index=stateObj.index;
+  for(var i=0;i<samples.length;i++){
+    var step=ADPCM_STEP[index];
+    var diff=samples[i]-pred;
+    var code=0;
+    if(diff<0){code=8;diff=-diff}
+    var delta=step>>3;
+    if(diff>=step){code|=4;diff-=step;delta+=step}
+    if(diff>=step>>1){code|=2;diff-=step>>1;delta+=step>>1}
+    if(diff>=step>>2){code|=1;delta+=step>>2}
+    pred+=(code&8)?-delta:delta;
+    pred=Math.max(-32768,Math.min(32767,pred));
+    index=Math.max(0,Math.min(88,index+ADPCM_INDEX[code]));
+    if(i%2===0)out[i>>1]=code;else out[i>>1]|=code<<4;
+  }
+  stateObj.pred=pred;stateObj.index=index;
+  return out;
+}
+function adpcmDecode(bytes,count,pred,index){
+  var out=new Float32Array(count);
+  for(var i=0;i<count;i++){
+    var code=(i%2===0)?(bytes[i>>1]&15):(bytes[i>>1]>>4);
+    var step=ADPCM_STEP[index];
+    var delta=step>>3;
+    if(code&4)delta+=step;
+    if(code&2)delta+=step>>1;
+    if(code&1)delta+=step>>2;
+    pred+=(code&8)?-delta:delta;
+    pred=Math.max(-32768,Math.min(32767,pred));
+    index=Math.max(0,Math.min(88,index+ADPCM_INDEX[code]));
+    out[i]=pred/32768;
+  }
+  return out;
+}
+function relayStartAudioCapture(stream){
+  relayStopAudioCapture();
+  var tracks=stream.getAudioTracks();
+  state.relayHasAudio=tracks.length>0;
+  if(!state.relayHasAudio)return;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){state.relayHasAudio=false;return}
+  try{
+    var ctx=new AC();
+    state.relayCaptureCtx=ctx;
+    var src=ctx.createMediaStreamSource(new MediaStream(tracks));
+    var node=ctx.createScriptProcessor(4096,1,1);
+    var mute=ctx.createGain();mute.gain.value=0;
+    var inBuf=[],pos=0,outSamples=[];
+    var adpcmState={pred:0,index:0},seq=0;
+    var ratio=ctx.sampleRate/16000;
+    node.onaudioprocess=function(e){
+      if(!state.screenStream||state.paused||state.relayViewers<=0||!state.relayConnected){
+        inBuf=[];pos=0;outSamples=[];return;
+      }
+      var input=e.inputBuffer.getChannelData(0);
+      for(var i=0;i<input.length;i++)inBuf.push(input[i]);
+      while(pos+1<inBuf.length){
+        var i0=Math.floor(pos),frac=pos-i0;
+        var v=inBuf[i0]*(1-frac)+inBuf[i0+1]*frac;
+        outSamples.push(Math.max(-32768,Math.min(32767,Math.round(v*32767))));
+        pos+=ratio;
+        if(outSamples.length>=4000){ /* 250ms a 16kHz */
+          var chunk=outSamples.splice(0,4000);
+          var headState={pred:adpcmState.pred,index:adpcmState.index};
+          var encoded=adpcmEncode(chunk,adpcmState);
+          var out=new Uint8Array(12+encoded.length),dv=new DataView(out.buffer);
+          dv.setUint32(0,++seq);dv.setUint32(4,Date.now()>>>0);
+          dv.setInt16(8,headState.pred);out[10]=headState.index;out[11]=0;
+          out.set(encoded,12);
+          /* áudio tem prioridade: só descarta se a fila já estourou de verdade */
+          if(!state.relayWs||state.relayWs.bufferedAmount<900000){
+            relayPublish(state.relayTopicBase+"/audio",out);
+          }
+        }
+      }
+      var consumed=Math.floor(pos);
+      if(consumed>0){inBuf=inBuf.slice(consumed);pos-=consumed}
+    };
+    src.connect(node);node.connect(mute);mute.connect(ctx.destination);
+    state.relayCaptureSrc=src;state.relayCaptureNode=node;
+    if(ctx.state==="suspended"){
+      var resume=function(){if(ctx.state==="suspended")ctx.resume().catch(function(){})};
+      resume();
+      document.addEventListener("pointerdown",resume,{once:true});
+    }
+  }catch(e){state.relayHasAudio=false}
+}
+function relayStopAudioCapture(){
+  if(state.relayCaptureNode){try{state.relayCaptureNode.disconnect()}catch(e){}state.relayCaptureNode=null}
+  if(state.relayCaptureSrc){try{state.relayCaptureSrc.disconnect()}catch(e){}state.relayCaptureSrc=null}
+  if(state.relayCaptureCtx){try{state.relayCaptureCtx.close()}catch(e){}state.relayCaptureCtx=null}
+}
+function relayEnsureAudioCtx(){
+  if(state.relayAudioCtx)return state.relayAudioCtx;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  try{
+    state.relayAudioCtx=new AC();
+    state.relayAudioGain=state.relayAudioCtx.createGain();
+    state.relayAudioGain.gain.value=1;
+    state.relayAudioGain.connect(state.relayAudioCtx.destination);
+  }catch(e){return null}
+  return state.relayAudioCtx;
+}
+function relayUpdateSoundButton(){
+  var btn=$("btnRelaySound"),label=$("relaySoundLabel");
+  if(!btn)return;
+  var show=IS_ACTIVITY&&state.relayAudioSeen&&!!state.relayOwnerId;
+  btn.classList.toggle("show",show);
+  btn.classList.toggle("on",state.relaySoundOn);
+  label.textContent=state.relaySoundOn?"Silenciar":(state.relayAudioCtx?"Ouvir som":"Ativar som");
+  relayUpdateBadge();
+}
+function handleRelayAudio(body){
+  if(body.length<13||!state.relayOwnerId)return;
+  var first=!state.relayAudioSeen;
+  state.relayAudioSeen=true;
+  if(first){
+    var ctx0=relayEnsureAudioCtx();
+    if(ctx0&&ctx0.state==="suspended"){
+      ctx0.resume().then(function(){
+        state.relaySoundOn=ctx0.state==="running";
+        relayUpdateSoundButton();
+      }).catch(function(){relayUpdateSoundButton()});
+    }else if(ctx0){
+      state.relaySoundOn=true;
+    }
+    relayUpdateSoundButton();
+  }
+  if(!state.relaySoundOn||!state.relayAudioCtx||state.relayAudioCtx.state!=="running")return;
+  var dv=new DataView(body.buffer,body.byteOffset,body.byteLength);
+  var seq=dv.getUint32(0);
+  if(state.relayAudioSeq>=0&&seq!==state.relayAudioSeq+1){
+    state.relayAudioNextAt=0; /* buraco: realinha no ao vivo */
+  }
+  state.relayAudioSeq=seq;
+  var pred=dv.getInt16(8),index=Math.min(88,body[10]);
+  var samples=adpcmDecode(body.subarray(12),(body.length-12)*2,pred,index);
+  var ctx=state.relayAudioCtx;
+  var buffer=ctx.createBuffer(1,samples.length,16000);
+  buffer.getChannelData(0).set(samples);
+  var src=ctx.createBufferSource();
+  src.buffer=buffer;src.connect(state.relayAudioGain);
+  var now=ctx.currentTime;
+  if(!state.relayAudioNextAt||state.relayAudioNextAt<now+0.05){
+    state.relayAudioNextAt=now+0.35; /* buffer pequeno, sem enrolação */
+  }
+  if(state.relayAudioNextAt>now+1.4){
+    state.relayAudioNextAt=now+0.25; /* atrasou demais: volta pro ao vivo */
+  }
+  src.start(state.relayAudioNextAt);
+  state.relayAudioNextAt+=buffer.duration;
+}
+$("btnRelaySound").addEventListener("click",function(){
+  var ctx=relayEnsureAudioCtx();
+  if(!ctx){toast("Este navegador não toca o som do relay aqui.");return}
+  if(state.relaySoundOn){
+    state.relaySoundOn=false;state.relayAudioNextAt=0;
+    relayUpdateSoundButton();toast("Som do relay silenciado.");
+    return;
+  }
+  ctx.resume().then(function(){
+    state.relaySoundOn=ctx.state==="running";
+    state.relayAudioNextAt=0;state.relayAudioSeq=-1;
+    relayUpdateSoundButton();
+    if(state.relaySoundOn)toast("Som ligado — vem junto com a imagem, sincronia aproximada.");
+  }).catch(function(){toast("O Discord segurou o som. Toca de novo pra ativar.")});
+});
+
+/* aquece a conexão de sinalização enquanto a pessoa digita o nome */
 if(!IS_ACTIVITY){try{fetch("https://0.peerjs.com/peerjs/id",{mode:"no-cors"}).catch(function(){})}catch(e){}}
 /* link com código (?sala=VITRINE-K7P4-9Q2M) abre já no entrar, preenchido */
 (function(){
@@ -1836,6 +2618,11 @@ if(!IS_ACTIVITY){try{fetch("https://0.peerjs.com/peerjs/id",{mode:"no-cors"}).ca
     }
   }catch(e){}
   var d=normalizeCode(raw);
+  var qualityParam=q.get("qualidade");
+  if(qualityParam&&QUALITY_PRESETS[qualityParam]&&!IS_ACTIVITY){
+    applyQuality(qualityParam);
+    state.presetChosen=true;
+  }
   if(d&&!IS_ACTIVITY&&q.get("entrar")==="1"){
     var autoName=cleanName(q.get("nome")||"")||(discordProfile?discordProfile.name:"");
     switchTab(true);
@@ -1868,15 +2655,49 @@ $("sourceSeg").addEventListener("click",function(e){
     state.stageOwner.sourceLabel=state.sourceLabel;
     if(state.role==="host")broadcast({type:"stage",stageOwner:state.stageOwner,stagePaused:state.stagePaused});
     else sendToHost({type:"stage-source",sourceLabel:state.sourceLabel});
+    relaySendStage();
     syncStageUI();
   }
   this.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
 });
-$("presets").addEventListener("click",function(e){
-  var b=e.target.closest("button.preset");if(!b)return;
-  state.preset={w:+b.getAttribute("data-w"),h:+b.getAttribute("data-h"),fps:+b.getAttribute("data-fps")};
-  this.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
-  if(state.screenStream)toast("Qualidade vale na próxima transmissão.");
+/* qualidade: fora do painel, perguntada só na hora de compartilhar */
+function applyQuality(name){
+  var preset=QUALITY_PRESETS[name];
+  if(!preset)return;
+  state.presetName=name;
+  state.preset={w:preset.w,h:preset.h,fps:preset.fps};
+  document.querySelectorAll("#qualityOpts .quality-opt").forEach(function(x){
+    x.setAttribute("aria-pressed",x.getAttribute("data-quality")===name?"true":"false");
+  });
+}
+var qualityCallback=null;
+function askQuality(cb){
+  qualityCallback=cb;
+  applyQuality(state.presetName);
+  $("qualityNote").innerHTML=IS_ACTIVITY
+    ?"A captura abre fora do Discord uma vez — <b>quem assiste continua aqui dentro</b>, vendo e ouvindo pelo relay (~8–12fps, sincronia aproximada). A qualidade vale pra captura e pra quem assiste fora."
+    :"Quem assiste <b>dentro do Discord</b> recebe pelo relay (~8–12fps + som, sincronia aproximada); quem assiste fora recebe nessa qualidade direto.";
+  $("qualityModal").classList.add("show");
+  var current=document.querySelector('#qualityOpts .quality-opt[aria-pressed="true"]');
+  if(current)current.focus();
+}
+function closeQuality(){
+  $("qualityModal").classList.remove("show");
+  qualityCallback=null;
+}
+$("qualityOpts").addEventListener("click",function(e){
+  var b=e.target.closest("button[data-quality]");if(!b)return;
+  applyQuality(b.getAttribute("data-quality"));
+  var cb=qualityCallback;
+  closeQuality();
+  if(cb)cb();
+});
+$("btnQualityCancel").addEventListener("click",closeQuality);
+$("qualityModal").addEventListener("click",function(e){
+  if(e.target===this)closeQuality();
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&$("qualityModal").classList.contains("show"))closeQuality();
 });
 function setSound(on,announce){
   state.sysAudio=on;
@@ -1889,9 +2710,18 @@ $("swPopSound").addEventListener("click",function(){setSound(!state.sysAudio,tru
 
 /* ---------- compartilhar ---------- */
 function startShare(){
-  if(IS_ACTIVITY){openExternalShare();return}
-  if(!state.role){toast("Cria uma sala ou entra com um código primeiro.");return}
   if(state.screenStream){toast("Você já está no palco. Pra trocar a tela, encerre e compartilhe de novo.");return}
+  if(IS_ACTIVITY){askQuality(openExternalShare);return}
+  if(!state.role){toast("Cria uma sala ou entra com um código primeiro.");return}
+  if(state.presetChosen){
+    /* qualidade já escolhida dentro do Discord: não pergunta de novo */
+    state.presetChosen=false;
+    captureScreen();
+    return;
+  }
+  askQuality(captureScreen);
+}
+function captureScreen(){
   if(!supported()){
     toast("Este navegador não captura tela aqui. Use o Chrome ou Edge no computador — ou compartilhe pelo app do Discord.");
     hostSay("hmm, esse navegador não acende a vitrine. tenta no Chrome, "+state.myName+".");
@@ -1932,7 +2762,13 @@ function attachScreen(stream){
     track.addEventListener("ended",function(){stopShare(true)});
   }
   sizeCanvas();
+  relayStartAudioCapture(stream);
+  state.relayLevel=state.relayHasAudio?3:2;state.relayGoodStreak=0;
+  if(state.sysAudio&&!state.relayHasAudio){
+    toast("Sua tela entrou sem som. Pra mandar o áudio, encerra e compartilha de novo marcando o som da aba/tela no seletor.");
+  }
   claimStage();
+  relaySendStage();relayKickPublish();relayStatusUI();
   updateMembers();
   hostSay("palco seu, "+state.myName+". a sala inteira está vendo sua tela.","milestone");
 }
@@ -1945,6 +2781,8 @@ function stopShare(fromBrowser,notice){
   }
   if(state.recorder&&state.recorder.state!=="inactive")stopRecording();
   var wasOwner=state.stageOwner&&state.stageOwner.id===myId();
+  relaySendStageEnd();relayStopAudioCapture();state.relayHasAudio=false;
+  clearTimeout(state.relayPubTimer);state.relayPubTimer=null;
   state.screenStream.getTracks().forEach(function(t){t.stop()});
   state.screenStream=null;
   Object.keys(state.outCalls).forEach(function(id){try{state.outCalls[id].close()}catch(e){}});
@@ -1961,6 +2799,7 @@ function stopShare(fromBrowser,notice){
     screenVideo.srcObject=null;
   }
   updateMembers();
+  relayStatusUI();
   if(notice&&notice!=="saiu")hostSay(notice,"wave");
   else if(!notice)hostSay("você saiu do palco. boa apresentação, "+state.myName+".","wave");
 }
@@ -1982,7 +2821,7 @@ dockPause.addEventListener("click",function(){
   state.screenStream.getVideoTracks().forEach(function(t){t.enabled=!state.paused});
   dockPauseLabel.textContent=state.paused?"Retomar":"Pausar";
   dockPause.classList.toggle("active",state.paused);
-  notifyPaused();syncStageUI();
+  notifyPaused();relaySendStage();syncStageUI();
   if(state.paused){hostSay("pausa dramática. a sala vê o selo de pausado.","idle")}else{hostSay("e voltamos. segue o show.","working")};
 });
 
@@ -2181,9 +3020,12 @@ $("reactionsRow").addEventListener("click",function(e){
   spawnReaction(b.getAttribute("data-reaction"));
 });
 function spawnReaction(emoji,remote){
-  if(!remote&&state.role&&!IS_ACTIVITY){
-    if(state.role==="host")broadcast({type:"reaction",emoji:emoji});
-    else sendToHost({type:"reaction",emoji:emoji});
+  if(!remote&&state.role){
+    if(!IS_ACTIVITY){
+      if(state.role==="host")broadcast({type:"reaction",emoji:emoji});
+      else sendToHost({type:"reaction",emoji:emoji});
+    }
+    relayPublishReaction(emoji);
   }
   var layer=$("reactionsLayer");
   for(var k=0;k<3;k++){
