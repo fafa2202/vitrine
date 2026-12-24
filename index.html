@@ -145,7 +145,8 @@ h1,h2,h3,p{margin:0}
 .relay-status b{color:var(--ivory)}
 #drawCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;touch-action:none}
 .stage.drawing #drawCanvas{pointer-events:auto;cursor:crosshair}
-.empty{position:absolute;inset:0;z-index:2;display:grid;place-items:center;text-align:center;padding:30px}
+.empty{position:absolute;inset:0;z-index:2;display:flex;overflow-y:auto;text-align:center;padding:44px 30px 30px}
+.empty>div{margin:auto;max-width:580px;width:100%}
 .stage.sharing .empty{display:none}
 .empty .curtain{font-family:"Oswald","Archivo",sans-serif;font-weight:600;text-transform:uppercase;
   font-size:clamp(26px,2.6vw,40px);line-height:1.05;letter-spacing:.02em}
@@ -541,6 +542,24 @@ body.activity .dock button:not(.primary){display:none}
 body.activity .dock .primary{height:60px;font-size:17px}
 .reactions-note{display:none;font-size:12.5px;line-height:1.5;color:var(--muted);font-weight:600;margin:-4px 0 14px}
 body.activity .reactions-note{display:block}
+/* dentro do Discord: UM botão de compartilhar só (o do dock, embaixo do palco) */
+body.activity #btnShareEmpty{display:none}
+/* fallback visível = ele é o ÚNICO botão de compartilhar na tela */
+body.activity.ext-fallback .dock{display:none}
+body.activity .empty{padding:50px 26px 22px}
+body.activity .empty .curtain{font-size:clamp(24px,2.2vw,34px)}
+body.activity .empty p{margin-bottom:0}
+body.activity .ext-share{margin-top:16px;padding:15px 16px;gap:10px}
+body.activity .ext-share-note{font-size:13.5px}
+body.activity .ext-share-btn{min-height:54px;font-size:16px}
+body.activity .ext-share-url{font-size:11px}
+.auth-status{display:none;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.55;
+  color:var(--muted);font-weight:600;margin:0 0 14px}
+.auth-status.show{display:flex}
+.auth-status .dot{width:8px;height:8px;border-radius:50%;background:#3a3a3a;flex:none;margin-top:5px}
+.auth-status.on .dot{background:#3ba55c}
+.auth-status.err .dot{background:var(--verm)}
+.auth-status b{color:var(--ivory)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
@@ -716,7 +735,7 @@ body.activity .reactions-note{display:block}
             <span id="btnShareEmptyLabel">Compartilhar minha tela</span>
           </button>
           <div class="ext-share" id="extShare" hidden>
-            <p class="ext-share-note">O Discord não deixou abrir sozinho. Toca no botão: a Vitrine abre no navegador, já na sala da call, só pra capturar sua tela — <b>quem assiste continua aqui dentro</b>, vendo e ouvindo sem sair do Discord.</p>
+            <p class="ext-share-note">O Discord segurou a abertura automática. Toca no botão: abre no navegador já na sala da call, só pra capturar — <b>quem assiste continua aqui dentro</b>.</p>
             <a class="btn-primary ext-share-btn" id="extShareLink" href="https://fafa2202.github.io/vitrine/" target="_blank" rel="noopener">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2.5"/><path d="M12 13.5v-6M9.2 10 12 7.2 14.8 10M8.5 21h7"/></svg>
               Abrir a Vitrine pra compartilhar
@@ -853,6 +872,7 @@ body.activity .reactions-note{display:block}
         <button class="more" id="btnMoreReactions" aria-label="Mais reações">+</button>
       </div>
       <p class="reactions-note">Reação aqui dentro viaja pelo relay: quem compartilha e quem assiste na call veem junto.</p>
+      <p class="auth-status" id="authStatus"><span class="dot"></span><span id="authStatusText"></span></p>
       <p class="relay-status" id="relayStatus"><span class="dot"></span><span id="relayStatusText">Relay pro Discord: conectando…</span></p>
       <div class="panel-foot" id="panelFoot">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
@@ -931,8 +951,8 @@ var state={
   presetName:"jogo",presetChosen:false,
   /* relay MQTT: tela+som pra quem assiste dentro do Discord */
   relayId:"r"+Math.random().toString(36).slice(2,10)+Date.now().toString(36),
-  relayWs:null,relayConnected:false,relayWanted:false,relayTopicBase:"",
-  relayBrokerIdx:0,relayReconnectTimer:null,relayPingTimer:null,
+  relayConns:[],relayConnected:false,relayWanted:false,relayTopicBase:"",
+  relayLastError:"",relayFrameParts:{},relayDoneSeqs:{},
   relayPresenceTimer:null,relayStageTimer:null,relayMembers:{},
   relayViewers:0,relayOwnerId:null,relayLastFrameAt:0,relayLastStageAt:0,
   relayFrameQueue:[],relayFrameTimer:null,relayFrameUrl:"",
@@ -1165,10 +1185,10 @@ function syncStageUI(){
   var owner=state.stageOwner,selfId=myId();
   $("npName").textContent=owner?owner.name:"Palco livre";
   var npAva=$("npAvatar"),ownerAva=owner?validAvatar(owner.avatar):"";
-  npAva.hidden=!ownerAva;if(ownerAva){npAva.onerror=function(){npAva.hidden=true};npAva.src=ownerAva}
+  npAva.hidden=!ownerAva;if(ownerAva){npAva.onerror=function(){npAva.hidden=true};npAva.src=avatarSrc(ownerAva)}
   $("npSource").textContent=owner?owner.sourceLabel:"ninguém compartilhando";
   dockShare.classList.toggle("live",!!state.screenStream);
-  dockShareLabel.textContent=state.screenStream?"Ao vivo":(owner?"Assumir palco":"Compartilhar");
+  dockShareLabel.textContent=state.screenStream?"Ao vivo":(owner?"Assumir palco":(IS_ACTIVITY?"Compartilhar minha tela":"Compartilhar"));
   $("btnShareEmptyLabel").textContent=owner&&owner.id!==selfId?"Assumir o palco":"Compartilhar minha tela";
   if(owner){
     livePill.classList.add("on");liveLabel.textContent="AO VIVO";
@@ -1178,8 +1198,8 @@ function syncStageUI(){
   }
   pausedBadge.classList.toggle("show",!!owner&&state.stagePaused);
   if(!owner&&IS_ACTIVITY){
-    $("emptyTitle").innerHTML="dentro do <em>Discord</em>";
-    $("emptyText").innerHTML="Quem compartilhar aparece <b style=\"color:var(--ivory)\">aqui dentro</b>, com imagem e som — você não sai do Discord pra assistir. Só quem compartilha abre fora uma vez pra capturar, porque o Discord bloqueia capturar a tela aqui dentro. No relay a imagem vai a <b style=\"color:var(--ivory)\">~8–12fps</b> e o som pode desencontrar um pouco da imagem.";
+    $("emptyTitle").innerHTML="palco <em>livre</em>";
+    $("emptyText").innerHTML="Quem compartilhar aparece <b style=\"color:var(--ivory)\">aqui dentro</b>, com imagem e som. Pra compartilhar, toca no botão aí embaixo: abre fora uma vez só pra capturar, porque o Discord bloqueia a captura aqui dentro.";
     $("btnShareEmptyLabel").textContent="Compartilhar minha tela";
   }else if(!owner){
     $("emptyTitle").innerHTML="a vitrine está <em>vazia</em>";
@@ -1225,7 +1245,7 @@ function updateMembers(){
     if(mAva){
       var im=document.createElement("img");im.alt="Foto de "+(m.name||"");
       im.onerror=function(){ava.textContent=(m.name||"?").charAt(0).toUpperCase()};
-      im.src=mAva;ava.appendChild(im);
+      im.src=avatarSrc(mAva);ava.appendChild(im);
     }
     else ava.textContent=(m.name||"?").charAt(0).toUpperCase();
     var mid=document.createElement("div");
@@ -1656,6 +1676,12 @@ function discordRedirectUri(){return "https://fafa2202.github.io/vitrine/"}
 function validAvatar(u){
   return (typeof u==="string"&&/^https:\/\/cdn\.discordapp\.com\/(avatars|embed\/avatars)\//.test(u))?u:"";
 }
+/* dentro do Discord a foto só carrega pelo proxy: /.proxy/cdn/... (mapping /cdn) */
+function avatarSrc(u){
+  var v=validAvatar(u);
+  if(v&&IS_ACTIVITY)return "/.proxy/cdn/"+v.replace(/^https:\/\/cdn\.discordapp\.com\//,"");
+  return v;
+}
 function applyDiscordProfile(p,announce){
   discordProfile=p;
   $("btnDiscordLogin").hidden=!!p;
@@ -1669,7 +1695,7 @@ function applyDiscordProfile(p,announce){
     $("joinName").value=p.name;
     var tf=$("topFace");
     tf.onerror=function(){tf.onerror=null;tf.src="data:image/jpeg;base64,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"};
-    tf.src=p.avatar;
+    tf.src=avatarSrc(p.avatar);
     if(announce)entStatus("Logado com Discord como "+p.name+". Agora é só criar a sala ou entrar com o código.",true);
   }else{
     $("topFace").src="data:image/jpeg;base64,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";
@@ -1773,9 +1799,20 @@ function applyParticipants(list){
     return {id:u.id,name:cleanName(u.nickname||u.global_name||u.username)||"Discord",
       avatar:discordAvatarUrl(u),host:false,activity:true};
   });
+  /* eu mesmo, com nome/foto reais do login, mesmo se a lista da call falhar */
+  if(state.activityUserId&&state.activityUserId!=="me"&&
+     !members.some(function(m){return m.id===state.activityUserId})){
+    members.unshift({id:state.activityUserId,name:state.myName,avatar:state.myAvatar,host:false,activity:true});
+  }
   members.sort(function(a,b){return (b.id===state.activityUserId)-(a.id===state.activityUserId)});
   state.members=members;
   updateMembers();
+}
+function authStatusUI(kind,html){
+  var el=$("authStatus"),txt=$("authStatusText");
+  if(!el||!txt)return;
+  el.className="auth-status show"+(kind?" "+kind:"");
+  txt.innerHTML=html;
 }
 var extShareUrl="";
 function showExternalShareFallback(url){
@@ -1783,11 +1820,12 @@ function showExternalShareFallback(url){
   $("extShareLink").href=url;
   $("extShareUrl").textContent=url;
   $("extShare").hidden=false;
+  document.body.classList.add("ext-fallback");
   hostSay("o Discord segurou a abertura. toca no botão grande aí no palco — abre no navegador já na sala da call.","work");
   toast("Toca em “Abrir a Vitrine pra compartilhar”, aí no palco.");
   try{$("extShare").scrollIntoView({block:"nearest",behavior:reduceMotion?"auto":"smooth"})}catch(e){}
 }
-function hideExternalShareFallback(){$("extShare").hidden=true}
+function hideExternalShareFallback(){$("extShare").hidden=true;document.body.classList.remove("ext-fallback")}
 $("extShareCopy").addEventListener("click",function(){
   if(extShareUrl)copyText(extShareUrl,"Link da sala da call copiado. Cola no navegador e aperta Compartilhar.","link copiado. cola no navegador e compartilha.");
 });
@@ -1839,45 +1877,72 @@ function base64Url(buf){
   return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 }
 function activityAuth(sdk){
-  var verifier="",chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
-  var buf=new Uint32Array(64);
-  if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(buf);
-  for(var i=0;i<64;i++)verifier+=chars.charAt(buf[i]%chars.length);
-  var st=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
-  return crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))
-    .then(function(digest){
-      return sdk.commands.authorize({
-        client_id:DISCORD_CLIENT_ID,response_type:"code",prompt:"none",
-        scope:["identify"],state:st,
-        code_challenge:base64Url(digest),code_challenge_method:"S256"
-      });
-    })
-    .then(function(auth){
-      var body=new URLSearchParams({
-        grant_type:"authorization_code",client_id:DISCORD_CLIENT_ID,
-        code:auth.code,code_verifier:verifier,redirect_uri:"https://127.0.0.1"
-      });
-      return fetch("https://discord.com/api/oauth2/token",{
-        method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body.toString()
-      });
-    })
-    .then(function(r){if(!r.ok)throw new Error("token "+r.status);return r.json()})
-    .then(function(tok){
-      return sdk.commands.authenticate({access_token:tok.access_token}).then(function(res){
-        return {token:tok,res:res};
-      });
-    })
-    .then(function(x){
-      var u=x.res.user;
-      var profile={id:u.id,name:cleanName(u.global_name||u.username)||"Discord",avatar:discordAvatarUrl(u)};
-      state.activityUserId=u.id;state.myName=profile.name;state.myAvatar=profile.avatar;
-      /* cache descartável: a origem do Discord é particionada, pode sumir */
-      saveDiscord(x.token.access_token,x.token.expires_in,profile);
-      applyDiscordProfile(profile,false);
-      $("camTag").textContent=profile.name;
-      updateMembers();relaySendPresence();
-      return profile;
-    });
+  function attempt(prompt){
+    var verifier="",chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+    var buf=new Uint32Array(64);
+    if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(buf);
+    for(var i=0;i<64;i++)verifier+=chars.charAt(buf[i]%chars.length);
+    var st=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+    var stage="authorize";
+    return crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))
+      .then(function(digest){
+        return sdk.commands.authorize({
+          client_id:DISCORD_CLIENT_ID,response_type:"code",prompt:prompt,
+          scope:["identify"],state:st,
+          code_challenge:base64Url(digest),code_challenge_method:"S256"
+        });
+      })
+      .then(function(auth){
+        stage="token";
+        var body=new URLSearchParams({
+          grant_type:"authorization_code",client_id:DISCORD_CLIENT_ID,
+          code:auth.code,code_verifier:verifier,redirect_uri:"https://127.0.0.1"
+        });
+        /* discord.com direto é bloqueado pelo CSP da Activity: vai pelo
+           proxy, mapping /discord-api -> discord.com no Developer Portal */
+        return fetch("/.proxy/discord-api/api/oauth2/token",{
+          method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body.toString()
+        });
+      })
+      .then(function(r){
+        return r.text().then(function(t){
+          var j=null;try{j=JSON.parse(t)}catch(e){}
+          if(!r.ok||!j||!j.access_token){
+            var detail=(j&&(j.error_description||j.error))||("HTTP "+r.status);
+            var err=new Error(detail);err.stage=stage;err.status=r.status;throw err;
+          }
+          return j;
+        });
+      })
+      .then(function(tok){
+        stage="authenticate";
+        return sdk.commands.authenticate({access_token:tok.access_token}).then(function(res){
+          return {token:tok,res:res};
+        },function(e){e.stage=stage;throw e});
+      })
+      .catch(function(e){if(!e.stage)e.stage=stage;throw e});
+  }
+  /* prompt "none" só funciona se a pessoa já autorizou o app antes;
+     na primeira vez o Discord recusa e precisa do consentimento */
+  return attempt("none").catch(function(e1){
+    if(e1&&e1.stage==="authorize")return attempt("consent");
+    throw e1;
+  }).then(function(x){
+    var u=x.res.user;
+    var profile={id:u.id,name:cleanName(u.global_name||u.username)||"Discord",avatar:discordAvatarUrl(u)};
+    state.activityUserId=u.id;state.myName=profile.name;state.myAvatar=profile.avatar;
+    saveDiscord(x.token.access_token,x.token.expires_in,profile);
+    applyDiscordProfile(profile,false);
+    $("camTag").textContent=profile.name;
+    /* a lista da sala usa state.members: atualiza o meu registro também */
+    var mine=state.members.filter(function(m){return m.id===u.id})[0];
+    if(mine){mine.name=profile.name;mine.avatar=profile.avatar}
+    else state.members=state.members.filter(function(m){return m.id!=="me"})
+      .concat([{id:u.id,name:profile.name,avatar:profile.avatar,host:false,activity:true}]);
+    authStatusUI("on","Logado no Discord como <b>"+profile.name+"</b> — nome e foto reais na sala.");
+    updateMembers();relaySendPresence();
+    return profile;
+  });
 }
 function initActivity(){
   document.body.classList.add("activity","in-room");
@@ -1891,25 +1956,35 @@ function initActivity(){
   $("panelFoot").lastChild.textContent=" Você está dentro do Discord.";
   $("roomEmpty").querySelector("b").textContent="Só você na Vitrine por enquanto";
   $("roomEmpty").querySelector("span").textContent="Quem abrir a Vitrine nesta call aparece aqui, com nome e foto do Discord.";
-  enterRoom();
-  if(!window.DiscordEmbedded||!window.DiscordEmbedded.DiscordSDK){
-    hostSay("o SDK do Discord não carregou aqui dentro. fecha e abre a Vitrine de novo na call.");
-    toast("Não carregou a conexão com o Discord. Fecha e abre a Vitrine de novo.");
-    return;
+  authStatusUI("","Login no Discord: conectando…");
+  /* URL Mappings ANTES de qualquer rede (relay, fontes, login).
+     O prefixo no patchUrlMappings precisa incluir /.proxy — o SDK
+     embutido monta o caminho exatamente como está aqui, e sem o
+     /.proxy a requisição cai no site (GitHub Pages), não no proxy.
+     No Developer Portal o prefixo cadastrado é SEM /.proxy:
+       /mqtt-broker  -> mqtt.iotbhai.io
+       /mqtt-eclipse -> mqtt.eclipseprojects.io
+       /discord-api  -> discord.com
+       /cdn          -> cdn.discordapp.com
+       /fonts-css    -> fonts.googleapis.com
+       /fonts-files  -> fonts.gstatic.com
+       /peerjs       -> 0.peerjs.com */
+  if(window.DiscordEmbedded&&window.DiscordEmbedded.patchUrlMappings){
+    try{
+      window.DiscordEmbedded.patchUrlMappings([
+        {prefix:"/.proxy/peerjs",target:"0.peerjs.com"},
+        {prefix:"/.proxy/fonts-css",target:"fonts.googleapis.com"},
+        {prefix:"/.proxy/fonts-files",target:"fonts.gstatic.com"},
+        {prefix:"/.proxy/cdn",target:"cdn.discordapp.com"},
+        {prefix:"/.proxy/discord-api",target:"discord.com"},
+        {prefix:"/.proxy/mqtt-broker",target:"mqtt.iotbhai.io"},
+        {prefix:"/.proxy/mqtt-eclipse",target:"mqtt.eclipseprojects.io"}
+      ],{patchFetch:true,patchWebSocket:true,patchXhr:true,patchSrcAttributes:true});
+    }catch(e){}
   }
-  /* espelha os URL Mappings do portal pros domínios externos restantes */
-  try{
-    window.DiscordEmbedded.patchUrlMappings([
-      {prefix:"/peerjs",target:"0.peerjs.com"},
-      {prefix:"/fonts-css",target:"fonts.googleapis.com"},
-      {prefix:"/fonts-files",target:"fonts.gstatic.com"},
-      {prefix:"/cdn",target:"cdn.discordapp.com"},
-      {prefix:"/mqtt-broker",target:"mqtt.iotbhai.io"}
-    ],{patchFetch:true,patchWebSocket:true,patchXhr:true,patchSrcAttributes:true});
-  }catch(e){}
   /* fontes pelo proxy do Discord (o link do <head> é bloqueado aqui dentro) */
   try{
-    fetch("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap")
+    fetch("/.proxy/fonts-css/css2?family=Archivo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap")
       .then(function(r){return r.text()})
       .then(function(css){
         var st=document.createElement("style");
@@ -1917,9 +1992,17 @@ function initActivity(){
         document.head.appendChild(st);
       }).catch(function(){});
   }catch(e){}
+  enterRoom();
+  if(!window.DiscordEmbedded||!window.DiscordEmbedded.DiscordSDK){
+    authStatusUI("err","<b>Login no Discord falhou:</b> o SDK não carregou aqui dentro. Fecha e abre a Vitrine de novo na call.");
+    hostSay("o SDK do Discord não carregou aqui dentro. fecha e abre a Vitrine de novo na call.");
+    toast("Não carregou a conexão com o Discord. Fecha e abre a Vitrine de novo.");
+    return;
+  }
   var sdk;
   try{sdk=new window.DiscordEmbedded.DiscordSDK(DISCORD_CLIENT_ID)}
   catch(e){
+    authStatusUI("err","<b>Login no Discord falhou:</b> não consegui falar com o Discord ("+(e&&e.message||e)+"). Fecha e abre a Vitrine de novo.");
     hostSay("não consegui falar com o Discord aqui dentro. fecha e abre a Vitrine de novo na call.");
     toast("Conexão com o Discord falhou aqui dentro. Fecha e abre a Vitrine de novo.");
     return;
@@ -1936,12 +2019,20 @@ function initActivity(){
   };
   state.sdkReady=sdk.ready();
   state.sdkReady
-    .then(function(){return activityAuth(sdk)})
+    .then(function(){presence();return activityAuth(sdk)})
     .then(function(){presence()})
-    .catch(function(){
+    .catch(function(e){
       presence();
-      hostSay("não confirmei seu login aqui dentro, "+state.myName+". a presença da call eu tento mostrar mesmo assim.");
-      toast("Login do Discord não confirmou aqui dentro. Fecha e abre a Vitrine de novo pra tentar.");
+      var stage=(e&&e.stage)||"authorize";
+      var detail=(e&&(e.message||e.code))||"erro desconhecido";
+      var hint=stage==="token"
+        ?" Confere no Developer Portal: <b>Public Client ligado</b>, redirect <b>https://127.0.0.1</b> e URL Mapping <b>/discord-api → discord.com</b>."
+        :stage==="authorize"
+        ?" Se aparecer a tela de autorização do Discord, aceita pra entrar com nome e foto."
+        :" Fecha e abre a Vitrine de novo pra tentar.";
+      authStatusUI("err","<b>Login no Discord falhou</b> ("+stage+": "+detail+")."+hint);
+      hostSay("não confirmei seu login aqui dentro. o motivo está no painel, em Na sala.");
+      toast("Login do Discord falhou ("+stage+"). O motivo está no painel da sala.");
     });
 }
 
@@ -1959,14 +2050,37 @@ function initActivity(){
    é aproximada; o áudio tem prioridade sobre o vídeo.
    Modo web (WebRTC direto) continua intacto.
    ================================================================ */
-/* Broker WSS na porta 443 de propósito: o proxy do Discord não aceita
-   porta no destino do URL Mapping (HiveMQ 8884, Mosquitto 8081 e EMQX
-   8084 ficam de fora por isso). Mesmo endpoint dentro e fora.
-   Portal: prefixo /mqtt-broker -> mqtt.iotbhai.io */
+/* Brokers WSS na porta 443 de propósito: o proxy do Discord não aceita
+   porta no destino do URL Mapping (EMQX 8084, HiveMQ 8884 e Mosquitto
+   8081 ficam de fora por isso). Conecta nos DOIS ao mesmo tempo:
+   presença/controle vão pra todos, e frame+áudio só pros brokers onde
+   um espectador da call foi visto — assim ninguém fica preso num
+   broker diferente de quem assiste. Testado daqui em 2026-12-24:
+   iotbhai responde e entrega, mas derruba pacote acima de ~32KB
+   (por isso o frame vai fragmentado em pedaços de 20KB);
+   eclipseprojects é o reserva clássico 443 (não respondeu do
+   ambiente de teste, entra como fallback automático mesmo assim).
+   Portal (prefixo SEM /.proxy):
+     /mqtt-broker  -> mqtt.iotbhai.io
+     /mqtt-eclipse -> mqtt.eclipseprojects.io */
 var RELAY_BROKERS=[
-  {outside:"wss://mqtt.iotbhai.io/mqtt",inside:"wss://mqtt.iotbhai.io/mqtt",
-   prefix:"/mqtt-broker",target:"mqtt.iotbhai.io"}
+  {name:"iotbhai",outside:"wss://mqtt.iotbhai.io/mqtt",prefix:"/mqtt-broker",path:"/mqtt"},
+  {name:"eclipse",outside:"wss://mqtt.eclipseprojects.io/mqtt",prefix:"/mqtt-eclipse",path:"/mqtt"}
 ];
+function relayBrokerUrl(broker){
+  /* dentro do Discord: direto pelo proxy, sem depender do patch do SDK */
+  if(IS_ACTIVITY)return "wss://"+window.location.host+"/.proxy"+broker.prefix+broker.path;
+  return broker.outside;
+}
+function relayConnectedConns(){
+  return state.relayConns.filter(function(c){return c.connected&&c.ws&&c.ws.readyState===1});
+}
+function relayViewerConns(){
+  return relayConnectedConns().filter(function(c){return Object.keys(c.viewers).length>0});
+}
+function relaySyncConnected(){
+  state.relayConnected=relayConnectedConns().length>0;
+}
 var RELAY_LEVELS=[
   {w:1280,q:.66,fps:12},{w:1080,q:.62,fps:12},{w:960,q:.58,fps:10},
   {w:800,q:.54,fps:10},{w:640,q:.48,fps:8},{w:480,q:.42,fps:8}
@@ -1978,22 +2092,26 @@ function relayDiscordId(){
 function relayStatusUI(){
   var el=$("relayStatus"),txt=$("relayStatusText");
   if(!el||!txt)return;
+  relaySyncConnected();
   var on=state.relayConnected,msg;
   if(state.relayNoCrypto){
     txt.innerHTML="Relay pro Discord indisponível neste navegador (sem criptografia, nada é enviado). Quem assiste fora continua normal.";
     el.classList.remove("on");return;
   }
-  if(IS_ACTIVITY){
-    msg=on?"<b>Relay conectado e criptografado</b> com o código da sala. Quem compartilhar aparece aqui dentro do Discord, com imagem e som — sincronia aproximada, imagem a ~8–12fps."
-          :"Relay pro Discord: conectando… quem compartilhar aparece aqui dentro assim que conectar.";
+  var names=relayConnectedConns().map(function(c){return c.broker.name}).join(" + ");
+  if(!on){
+    var tried=state.relayConns.some(function(c){return c.attempts>0});
+    msg="Relay pro Discord: conectando…"
+      +(tried&&state.relayLastError?" Último erro: <b>"+state.relayLastError+"</b>.":"")
+      +(IS_ACTIVITY&&tried?" Se não conectar, confere os URL Mappings <b>/mqtt-broker</b> e <b>/mqtt-eclipse</b> no Developer Portal.":"");
+  }else if(IS_ACTIVITY){
+    msg="<b>Relay conectado ("+names+") e criptografado</b> com o código da sala. Quem compartilhar aparece aqui dentro do Discord, com imagem e som — sincronia aproximada, imagem a ~8–12fps.";
   }else if(state.screenStream&&state.relayViewers>0){
-    msg="<b>Relay criptografado pro Discord transmitindo</b> pra "+state.relayViewers+(state.relayViewers===1?" pessoa":" pessoas")+" na call: imagem ~"+RELAY_LEVELS[state.relayLevel].fps+"fps"+(state.relayHasAudio?" + som da aba":" (sem som da aba)")+", sincronia aproximada. Quem assiste não sai do Discord.";
+    msg="<b>Relay criptografado pro Discord transmitindo</b> ("+names+") pra "+state.relayViewers+(state.relayViewers===1?" pessoa":" pessoas")+" na call: imagem ~"+RELAY_LEVELS[state.relayLevel].fps+"fps"+(state.relayHasAudio?" + som da aba":" (sem som da aba)")+", sincronia aproximada. Quem assiste não sai do Discord.";
   }else if(state.screenStream){
-    msg=on?"Relay pro Discord pronto: se alguém abrir a Vitrine na call, sua tela e seu som aparecem lá dentro, sem a pessoa sair."
-          :"Relay pro Discord: conectando…";
+    msg="Relay pro Discord pronto ("+names+"): se alguém abrir a Vitrine na call, sua tela e seu som aparecem lá dentro, sem a pessoa sair.";
   }else{
-    msg=on?"Relay pro Discord conectado: quem estiver na call assiste aqui dentro, sem sair do Discord."
-          :"Relay pro Discord: conectando…";
+    msg="Relay pro Discord conectado ("+names+"): quem estiver na call assiste aqui dentro, sem sair do Discord.";
   }
   txt.innerHTML=msg;
   el.classList.toggle("on",on);
@@ -2034,9 +2152,8 @@ function relayPacket(type,flags,payload){
 }
 /* fila curta com respiro de 10ms entre pacotes: o broker público derruba
    rajada colada; áudio e controle furam a fila do frame, frame velho cai */
-function relayPublish(topic,payload){
-  var ws=state.relayWs;
-  if(!ws||ws.readyState!==1||!state.relayConnected||!state.relayKey)return false;
+function relayPublish(topic,payload,opts){
+  if(!state.relayKey||!relayConnectedConns().length)return false;
   var iv=new Uint8Array(12);
   crypto.getRandomValues(iv);
   var plain=payload;
@@ -2048,40 +2165,44 @@ function relayPublish(topic,payload){
     var cipher=new Uint8Array(cipherBuf);
     var sealed=new Uint8Array(12+cipher.length);
     sealed.set(iv,0);sealed.set(cipher,12);
-    relayQueuePacket(topic,sealed);
+    var viewerOnly=opts===true||(opts&&opts.viewer);
+    var targets=viewerOnly?relayViewerConns():relayConnectedConns();
+    targets.forEach(function(conn){relayQueuePacket(conn,topic,sealed,opts&&opts.seq)});
   }).catch(function(){});
   return true;
 }
-function relayQueuePacket(topic,payload){
-  var ws=state.relayWs;
-  if(!ws||ws.readyState!==1||!state.relayConnected)return false;
+function relayQueuePacket(conn,topic,payload,seq){
+  var ws=conn.ws;
+  if(!ws||ws.readyState!==1||!conn.connected)return false;
   var head=relayEncStr(topic);
   var body=new Uint8Array(head.length+payload.length);
   body.set(head,0);body.set(payload,head.length);
   var kind=topic.slice(topic.lastIndexOf("/")+1);
-  if(!state.relaySendQueue)state.relaySendQueue=[];
   if(kind==="frames"){
-    state.relaySendQueue=state.relaySendQueue.filter(function(q){return q.kind!=="frames"});
+    /* frame fragmentado: pedaço do frame NOVO descarta pedaços velhos
+       ainda na fila, mas nunca os pedaços irmãos do mesmo frame */
+    conn.sendQueue=conn.sendQueue.filter(function(q){return q.kind!=="frames"||q.seq===seq});
+    conn.sendQueue.push({kind:kind,seq:seq,packet:relayPacket(3,0,body)});
   }else{
-    var idx=state.relaySendQueue.findIndex(function(q){return q.kind==="frames"});
-    if(idx>=0){state.relaySendQueue.splice(idx,0,{kind:kind,packet:relayPacket(3,0,body)});relayPumpSend();return true}
+    var idx=conn.sendQueue.findIndex(function(q){return q.kind==="frames"});
+    if(idx>=0){conn.sendQueue.splice(idx,0,{kind:kind,packet:relayPacket(3,0,body)});relayPumpSend(conn);return true}
+    conn.sendQueue.push({kind:kind,packet:relayPacket(3,0,body)});
   }
-  state.relaySendQueue.push({kind:kind,packet:relayPacket(3,0,body)});
-  relayPumpSend();
+  relayPumpSend(conn);
   return true;
 }
-function relayPumpSend(){
-  if(state.relaySendTimer)return;
-  var wait=Math.max(0,10-(Date.now()-(state.relayLastSendAt||0)));
-  state.relaySendTimer=setTimeout(function(){
-    state.relaySendTimer=null;
-    var ws=state.relayWs;
-    if(!ws||ws.readyState!==1){state.relaySendQueue=[];return}
-    var item=state.relaySendQueue&&state.relaySendQueue.shift();
+function relayPumpSend(conn){
+  if(conn.sendTimer)return;
+  var wait=Math.max(0,6-(Date.now()-(conn.lastSendAt||0)));
+  conn.sendTimer=setTimeout(function(){
+    conn.sendTimer=null;
+    var ws=conn.ws;
+    if(!ws||ws.readyState!==1){conn.sendQueue=[];return}
+    var item=conn.sendQueue.shift();
     if(!item)return;
     try{ws.send(item.packet)}catch(e){}
-    state.relayLastSendAt=Date.now();
-    if(state.relaySendQueue.length)relayPumpSend();
+    conn.lastSendAt=Date.now();
+    if(conn.sendQueue.length)relayPumpSend(conn);
   },wait);
 }
 function relayPublishCtl(obj){
@@ -2108,7 +2229,7 @@ function startRelay(){
   if(!chars)return;
   if(state.relayWanted&&state.relayCodeChars===chars)return;
   stopRelay();
-  state.relayWanted=true;state.relayCodeChars=chars;state.relayBackoff=1000;
+  state.relayWanted=true;state.relayCodeChars=chars;state.relayLastError="";
   relayTopicHash(chars,function(hash){
     if(!state.relayWanted||state.relayCodeChars!==chars)return;
     state.relayTopicBase="vitrine/v1/"+hash;
@@ -2117,7 +2238,13 @@ function startRelay(){
       state.relayKey=key;
       state.relayNoCrypto=!key;
       if(!key){relayStatusUI();return} /* sem criptografia, nada sai */
-      relayConnect();
+      state.relayConns=RELAY_BROKERS.map(function(broker){
+        return {broker:broker,ws:null,connected:false,buf:new Uint8Array(0),
+          backoff:1000,attempts:0,viewers:{},sendQueue:[],sendTimer:null,
+          lastSendAt:0,reconnectTimer:null,pingTimer:null,lastError:""};
+      });
+      state.relayConns.forEach(relayConnect);
+      relayStatusUI();
     });
     clearInterval(state.relayPresenceTimer);
     state.relayPresenceTimer=setInterval(relayTick,2500);
@@ -2126,35 +2253,50 @@ function startRelay(){
 }
 function stopRelay(){
   state.relayWanted=false;state.relayConnected=false;state.relayTopicBase="";
-  state.relayKey=null;state.relayNoCrypto=false;state.relaySendQueue=[];
+  state.relayKey=null;state.relayNoCrypto=false;
   state.relayCodeChars="";state.relayMembers={};state.relayViewers=0;
-  clearTimeout(state.relayReconnectTimer);clearInterval(state.relayPingTimer);
+  state.relayFrameParts={};state.relayDoneSeqs={};
   clearInterval(state.relayPresenceTimer);
-  if(state.relayWs){try{state.relayWs.close()}catch(e){}state.relayWs=null}
+  state.relayConns.forEach(function(conn){
+    clearTimeout(conn.reconnectTimer);clearInterval(conn.pingTimer);
+    clearTimeout(conn.sendTimer);
+    if(conn.ws){try{conn.ws.close()}catch(e){}conn.ws=null}
+    conn.connected=false;conn.sendQueue=[];conn.viewers={};
+  });
+  state.relayConns=[];
   clearRelayStage();
   relayStatusUI();
 }
-function relayConnect(){
+function relayConnect(conn){
   if(!state.relayWanted||!state.relayTopicBase)return;
-  var broker=RELAY_BROKERS[0];
-  var url=IS_ACTIVITY?broker.inside:broker.outside;
+  var url=relayBrokerUrl(conn.broker);
+  conn.attempts++;
   var ws;
-  try{ws=new WebSocket(url,["mqtt"])}catch(e){relayScheduleReconnect();return}
-  state.relayWs=ws;state.relayBuf=new Uint8Array(0);
+  try{ws=new WebSocket(url,["mqtt"])}
+  catch(e){
+    conn.lastError=conn.broker.name+": "+(e&&e.message||"não abriu");
+    state.relayLastError=conn.lastError;relayStatusUI();
+    relayScheduleReconnect(conn);return;
+  }
+  conn.ws=ws;conn.buf=new Uint8Array(0);
   ws.binaryType="arraybuffer";
   var connectTimer=setTimeout(function(){
-    if(state.relayWs===ws&&!state.relayConnected){try{ws.close()}catch(e){}}
-  },12000);
+    if(conn.ws===ws&&!conn.connected){
+      conn.lastError=conn.broker.name+" não respondeu em 10s";
+      state.relayLastError=conn.lastError;
+      try{ws.close()}catch(e){}
+    }
+  },10000);
   ws.onopen=function(){
     var payload=relayEncStr("MQTT").concat([4,0x02,0,30],
-      relayEncStr("vitrine-"+state.relayId+"-"+Math.random().toString(36).slice(2,7)));
+      relayEncStr("vitrine-"+state.relayId+"-"+conn.broker.name+"-"+Math.random().toString(36).slice(2,7)));
     try{ws.send(relayPacket(1,0,payload))}catch(e){}
   };
   ws.onmessage=function(ev){
-    if(state.relayWs!==ws)return;
+    if(conn.ws!==ws)return;
     var chunk=new Uint8Array(ev.data);
-    var buf=new Uint8Array(state.relayBuf.length+chunk.length);
-    buf.set(state.relayBuf,0);buf.set(chunk,state.relayBuf.length);
+    var buf=new Uint8Array(conn.buf.length+chunk.length);
+    buf.set(conn.buf,0);buf.set(chunk,conn.buf.length);
     var off=0;
     while(off<buf.length){
       var type=buf[off]>>4,mul=1,len=0,pos=off+1,digit;
@@ -2163,43 +2305,60 @@ function relayConnect(){
         digit=buf[pos++];len+=(digit&127)*mul;mul*=128;
       }while(digit&128);
       if(pos<0||pos+len>buf.length)break;
-      relayHandlePacket(type,buf.subarray(pos,pos+len),ws,connectTimer);
+      relayHandlePacket(conn,type,buf.subarray(pos,pos+len),ws,connectTimer);
       off=pos+len;
     }
-    state.relayBuf=buf.subarray(off);
+    conn.buf=buf.subarray(off);
   };
-  ws.onclose=function(){
+  ws.onclose=function(ev){
     clearTimeout(connectTimer);
-    if(state.relayWs!==ws)return;
-    state.relayWs=null;state.relayConnected=false;state.relaySendQueue=[];
-    clearInterval(state.relayPingTimer);
-    relayStatusUI();relayScheduleReconnect();
+    if(conn.ws!==ws)return;
+    var wasConnected=conn.connected;
+    conn.ws=null;conn.connected=false;conn.sendQueue=[];conn.viewers={};
+    clearInterval(conn.pingTimer);
+    if(!wasConnected&&!conn.lastError){
+      conn.lastError=conn.broker.name+" fechou a conexão (código "+(ev&&ev.code||"?")+")";
+      state.relayLastError=conn.lastError;
+    }
+    relaySyncConnected();relayStatusUI();relayScheduleReconnect(conn);
   };
-  ws.onerror=function(){try{ws.close()}catch(e){}};
+  ws.onerror=function(){
+    if(!conn.connected){
+      conn.lastError=conn.broker.name+" não aceitou a conexão";
+      state.relayLastError=conn.lastError;
+    }
+    try{ws.close()}catch(e){}
+  };
 }
-function relayScheduleReconnect(){
+function relayScheduleReconnect(conn){
   if(!state.relayWanted)return;
-  clearTimeout(state.relayReconnectTimer);
-  var wait=state.relayBackoff||1000;
-  state.relayBackoff=Math.min(15000,wait*2);
-  state.relayReconnectTimer=setTimeout(relayConnect,wait);
+  clearTimeout(conn.reconnectTimer);
+  var wait=conn.backoff||1000;
+  conn.backoff=Math.min(15000,wait*2);
+  conn.reconnectTimer=setTimeout(function(){relayConnect(conn)},wait);
 }
-function relayHandlePacket(type,payload,ws,connectTimer){
+function relayHandlePacket(conn,type,payload,ws,connectTimer){
   if(type===2){ /* CONNACK */
-    if(payload.length<2||payload[1]!==0){try{ws.close()}catch(e){}return}
+    if(payload.length<2||payload[1]!==0){
+      conn.lastError=conn.broker.name+" recusou o login MQTT (código "+(payload[1]||"?")+")";
+      state.relayLastError=conn.lastError;
+      try{ws.close()}catch(e){}return;
+    }
     clearTimeout(connectTimer);
-    state.relayConnected=true;state.relayBackoff=1000;
+    conn.connected=true;conn.backoff=1000;conn.lastError="";
+    if(state.relayLastError.indexOf(conn.broker.name)===0)state.relayLastError="";
     var topics=[state.relayTopicBase+"/ctl"];
     if(IS_ACTIVITY)topics.push(state.relayTopicBase+"/frames",state.relayTopicBase+"/audio");
     var sub=[0,7];
     topics.forEach(function(t){sub=sub.concat(relayEncStr(t),[0])});
     try{ws.send(relayPacket(8,2,sub))}catch(e){}
-    clearInterval(state.relayPingTimer);
-    state.relayPingTimer=setInterval(function(){
-      if(state.relayWs&&state.relayWs.readyState===1){
-        try{state.relayWs.send(relayPacket(12,0,[]))}catch(e){}
+    clearInterval(conn.pingTimer);
+    conn.pingTimer=setInterval(function(){
+      if(conn.ws&&conn.ws.readyState===1){
+        try{conn.ws.send(relayPacket(12,0,[]))}catch(e){}
       }
     },20000);
+    relaySyncConnected();
     relaySendPresence();relaySendStage();relayStatusUI();
     return;
   }
@@ -2217,7 +2376,7 @@ function relayHandlePacket(type,payload,ws,connectTimer){
     var plain=new Uint8Array(plainBuf);
     if(topic===state.relayTopicBase+"/ctl"){
       var msg;try{msg=JSON.parse(new TextDecoder().decode(plain))}catch(e){return}
-      handleRelayCtl(msg);
+      handleRelayCtl(msg,conn);
     }else if(topic===state.relayTopicBase+"/frames"&&IS_ACTIVITY){
       handleRelayFrame(plain);
     }else if(topic===state.relayTopicBase+"/audio"&&IS_ACTIVITY){
@@ -2231,6 +2390,11 @@ function relayTick(){
   if(state.relayTickCount%2===1)relaySendPresence();
   if(state.screenStream)relaySendStage();
   var now=Date.now(),viewers=0,changed=false;
+  state.relayConns.forEach(function(conn){
+    Object.keys(conn.viewers).forEach(function(rid){
+      if(now-conn.viewers[rid]>16000)delete conn.viewers[rid];
+    });
+  });
   Object.keys(state.relayMembers).forEach(function(rid){
     var r=state.relayMembers[rid];
     if(now-r.lastSeen>16000){delete state.relayMembers[rid];changed=true}
@@ -2245,7 +2409,7 @@ function relayTick(){
   if(changed){updateMembers();relayStatusUI()}
   if(state.screenStream&&state.relayViewers>0)relayKickPublish();
 }
-function handleRelayCtl(msg){
+function handleRelayCtl(msg,conn){
   if(!msg||msg.from===state.relayId)return;
   var now=Date.now();
   if(msg.type==="presence"||msg.type==="stage"){
@@ -2261,10 +2425,15 @@ function handleRelayCtl(msg){
       var r=state.relayMembers[rid];
       if(now-r.lastSeen<=16000&&r.wantsRelay)viewers++;
     });
+    /* espectador visto NESTE broker: frame+áudio vão pra cá também */
+    if(conn&&msg.wantsRelay)conn.viewers[msg.from]=now;
     var hadViewers=state.relayViewers>0;
     state.relayViewers=viewers;
     if(isNew){
       updateMembers();relayStatusUI();
+      /* quem acabou de aparecer precisa saber que eu assisto daqui,
+         sem esperar o próximo ciclo de presença */
+      if(IS_ACTIVITY)relaySendPresence();
       if(!IS_ACTIVITY&&msg.where==="discord"){
         toast(msg.name+" abriu a Vitrine dentro do Discord.");
         if(state.screenStream)hostSay(msg.name+" está assistindo de dentro do Discord — tela e som já vão pra lá.","milestone");
@@ -2319,18 +2488,22 @@ function relayKickPublish(){
   if(state.relayPubTimer||!state.screenStream)return;
   var tick=function(){
     state.relayPubTimer=null;
-    if(!state.screenStream||state.relayViewers<=0||!state.relayConnected)return;
+    if(!state.screenStream||state.relayViewers<=0||!relayViewerConns().length)return;
     relayPublishFrame();
     var fps=RELAY_LEVELS[state.relayLevel].fps;
     state.relayPubTimer=setTimeout(tick,Math.round(1000/fps));
   };
   tick();
 }
+function relayMaxBuffered(){
+  var m=0;
+  relayViewerConns().forEach(function(c){if(c.ws)m=Math.max(m,c.ws.bufferedAmount||0)});
+  return m;
+}
 function relayPublishFrame(){
   if(state.paused||state.relayEncoding)return;
-  var ws=state.relayWs;
-  if(!ws||ws.readyState!==1)return;
-  if(ws.bufferedAmount>180000){ /* atrasou: descarta e baixa a qualidade */
+  if(!relayViewerConns().length)return;
+  if(relayMaxBuffered()>180000){ /* atrasou: descarta e baixa a qualidade */
     if(state.relayLevel<RELAY_LEVELS.length-1)state.relayLevel++;
     state.relayGoodStreak=0;relayStatusUI();return;
   }
@@ -2354,25 +2527,55 @@ function relayPublishFrame(){
     }else if(blob.size<42000&&encodeMs<45&&state.relayLevel>0){
       if(++state.relayGoodStreak>=36){state.relayLevel--;state.relayGoodStreak=0;relayStatusUI()}
     }else state.relayGoodStreak=0;
-    if(state.relayWs&&state.relayWs.bufferedAmount>260000)return; /* nunca enfileira */
+    if(relayMaxBuffered()>260000)return; /* nunca enfileira */
     blob.arrayBuffer().then(function(buf){
+      /* frame fragmentado em pedaços de 20KB: broker público derruba
+         pacote grande (iotbhai corta acima de ~32KB) */
       var jpeg=new Uint8Array(buf);
-      var out=new Uint8Array(12+jpeg.length),dv=new DataView(out.buffer);
-      dv.setUint32(0,++state.relaySeq);dv.setUint32(4,Date.now()>>>0);
-      dv.setUint16(8,w);dv.setUint16(10,h);
-      out.set(jpeg,12);
-      relayPublish(state.relayTopicBase+"/frames",out);
+      var seq=++state.relaySeq,ts=Date.now()>>>0;
+      var CHUNK=20000,count=Math.max(1,Math.ceil(jpeg.length/CHUNK));
+      for(var i=0;i<count;i++){
+        var part=jpeg.subarray(i*CHUNK,Math.min(jpeg.length,(i+1)*CHUNK));
+        var out=new Uint8Array(16+part.length),dv=new DataView(out.buffer);
+        dv.setUint32(0,seq);dv.setUint32(4,ts);
+        dv.setUint16(8,w);dv.setUint16(10,h);
+        out[12]=i;out[13]=count;
+        out.set(part,16);
+        relayPublish(state.relayTopicBase+"/frames",out,{viewer:true,seq:seq});
+      }
     }).catch(function(){});
   },"image/jpeg",level.q);
 }
 function handleRelayFrame(body){
-  if(body.length<13||!state.relayOwnerId)return;
+  if(body.length<17||!state.relayOwnerId)return;
   var dv=new DataView(body.buffer,body.byteOffset,body.byteLength);
-  var w=dv.getUint16(8),h=dv.getUint16(10);
-  var jpeg=body.subarray(12);
+  var seq=dv.getUint32(0),w=dv.getUint16(8),h=dv.getUint16(10);
+  var idx=body[12],count=body[13];
+  if(!count||idx>=count)return;
+  if(state.relayDoneSeqs[seq])return; /* mesmo frame pelo outro broker */
+  var now=Date.now();
+  /* limpa remontagens velhas/incompletas */
+  Object.keys(state.relayFrameParts).forEach(function(k){
+    if(now-state.relayFrameParts[k].at>1500)delete state.relayFrameParts[k];
+  });
+  var entry=state.relayFrameParts[seq];
+  if(!entry){
+    entry={parts:new Array(count),got:0,count:count,w:w,h:h,at:now};
+    state.relayFrameParts[seq]=entry;
+  }
+  if(entry.parts[idx])return;
+  entry.parts[idx]=body.subarray(16).slice();
+  entry.got++;
+  if(entry.got<count)return;
+  delete state.relayFrameParts[seq];
+  state.relayDoneSeqs[seq]=now;
+  var doneKeys=Object.keys(state.relayDoneSeqs);
+  if(doneKeys.length>80)doneKeys.slice(0,40).forEach(function(k){delete state.relayDoneSeqs[k]});
+  var total=0;entry.parts.forEach(function(part){total+=part.length});
+  var jpeg=new Uint8Array(total),off=0;
+  entry.parts.forEach(function(part){jpeg.set(part,off);off+=part.length});
   var url=URL.createObjectURL(new Blob([jpeg],{type:"image/jpeg"}));
   /* segura ~550ms pra acompanhar o buffer do som: sincronia aproximada */
-  var seq=dv.getUint32(0);
   state.relayFrameQueue.push({url:url,at:Date.now()+550,w:w,h:h,seq:seq});
   if(state.relayFrameQueue.length>14){
     var dropped=state.relayFrameQueue.splice(0,state.relayFrameQueue.length-14);
@@ -2413,6 +2616,7 @@ function relayRenderFrames(){
   syncStageUI();
 }
 function clearRelayStage(){
+  state.relayFrameParts={};
   state.relayFrameQueue.forEach(function(f){URL.revokeObjectURL(f.url)});
   state.relayFrameQueue=[];
   clearInterval(state.relayFrameTimer);state.relayFrameTimer=null;
@@ -2487,7 +2691,7 @@ function relayStartAudioCapture(stream){
     var adpcmState={pred:0,index:0},seq=0;
     var ratio=ctx.sampleRate/16000;
     node.onaudioprocess=function(e){
-      if(!state.screenStream||state.paused||state.relayViewers<=0||!state.relayConnected){
+      if(!state.screenStream||state.paused||state.relayViewers<=0||!relayViewerConns().length){
         inBuf=[];pos=0;outSamples=[];return;
       }
       var input=e.inputBuffer.getChannelData(0);
@@ -2506,8 +2710,8 @@ function relayStartAudioCapture(stream){
           dv.setInt16(8,headState.pred);out[10]=headState.index;out[11]=0;
           out.set(encoded,12);
           /* áudio tem prioridade: só descarta se a fila já estourou de verdade */
-          if(!state.relayWs||state.relayWs.bufferedAmount<900000){
-            relayPublish(state.relayTopicBase+"/audio",out);
+          if(relayMaxBuffered()<900000){
+            relayPublish(state.relayTopicBase+"/audio",out,{viewer:true});
           }
         }
       }
